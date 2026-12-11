@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../design_tokens.dart';
-
 /// 项目统一确认类弹窗语言（参考图版式：18 圆角居中 + 双药丸按钮）。
 ///
 /// - 壳：白底（深色 surfaceContainerLow）、18 圆角、横向 48 边距、
@@ -30,9 +28,8 @@ class AppDialogShell extends StatelessWidget {
       backgroundColor: dialogBg,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      // Material 3 Expressive：对话框取超椭圆最大档（28）。
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(AppRadius.expressiveXl),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
       ),
       insetPadding: const EdgeInsets.symmetric(
         horizontal: 48,
@@ -97,7 +94,7 @@ class AppDialogMessage extends StatelessWidget {
 }
 
 /// 参考图风格的药丸按钮：取消为浅底深字，确认为主题色渐变白字。
-class AppPillButton extends StatefulWidget {
+class AppPillButton extends StatelessWidget {
   const AppPillButton({
     super.key,
     required this.label,
@@ -114,48 +111,28 @@ class AppPillButton extends StatefulWidget {
   final VoidCallback? onTap;
 
   @override
-  State<AppPillButton> createState() => _AppPillButtonState();
-}
-
-class _AppPillButtonState extends State<AppPillButton> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final enabled = widget.onTap != null;
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: widget.onTap,
-        onHighlightChanged: (value) => _setPressed(value && enabled),
-        borderRadius: BorderRadius.circular(AppRadius.expressiveLg),
-        // Material 3 Expressive：药丸按钮按压时收紧到常态档（24），
-        // 松手回弹全圆端；文字按压时跳到 Emphasized 字重。
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutCubic,
-          height: 48,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Ink(
+          height: 46,
           decoration: BoxDecoration(
-            color: widget.gradient == null ? widget.background : null,
-            gradient: widget.gradient,
-            borderRadius: BorderRadius.circular(
-              _pressed ? AppRadius.expressiveLg : AppRadius.pill,
-            ),
+            color: gradient == null ? background : null,
+            gradient: gradient,
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Center(
             child: Text(
-              widget.label,
+              label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: widget.foreground,
+                color: foreground,
                 fontSize: 15,
-                fontWeight: _pressed ? FontWeight.w800 : FontWeight.w700,
+                fontWeight: FontWeight.w700,
                 height: 1.2,
               ),
             ),

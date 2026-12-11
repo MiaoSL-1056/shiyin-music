@@ -17,6 +17,8 @@ import '../../services/app_update_service.dart';
 import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
 import '../adaptive_layout.dart';
+import '../m3/m3_home_scaffold.dart';
+import 'search_page.dart';
 import '../form_factor.dart';
 import '../widgets/app_update_widgets.dart';
 import '../widgets/artwork.dart';
@@ -1605,7 +1607,6 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
     );
   }
 
-  // ignore: unused_element
   void _openSettings() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -2220,8 +2221,39 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
         // 纵向下拉到不了它，且只能刷推荐一页，在排行/电台页会刷错页。
         // 桌面/车机无下拉手势：桌面走页头刷新按钮，车机走顶栏点中当前 tab，
         // 反馈都用顶部均衡器动画。
-        return safeContent;
+        return M3HomeScaffold(
+          title: _m3SectionTitle(_sectionIndex),
+          sectionIndex: _sectionIndex,
+          onSectionSelected: (i) => _handleSectionTap(i, animatePage: true),
+          onSearch: _openSearch,
+          onSettings: _openSettings,
+          body: safeContent,
+        );
       },
+    );
+  }
+
+  /// 顶栏标题随当前子分区变化（M3 large app bar 的 active 标题）。
+  String _m3SectionTitle(int sectionIndex) {
+    switch (sectionIndex) {
+      case 1:
+        return '排行榜';
+      case 2:
+        return '电台';
+      default:
+        return '推荐';
+    }
+  }
+
+  void _openSearch() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchPage(
+          api: widget.api,
+          auth: widget.auth,
+          player: widget.player,
+        ),
+      ),
     );
   }
 }

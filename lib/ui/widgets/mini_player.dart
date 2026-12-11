@@ -70,18 +70,18 @@ class MiniPlayer extends StatelessWidget {
               child: Container(
                 width: podSize,
                 height: podSize,
-                // Material 3 Expressive：唱片托底由写死的深蓝灰/纯白改为
-                // 色板「高位表面」，换种子色时与底部导航条同色阶。
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: colorScheme.surfaceContainerHigh,
+                  color: isDark ? const Color(0xFF1E2433) : Colors.white,
                   border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(alpha: .6),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: .12)
+                        : colorScheme.outlineVariant.withValues(alpha: .5),
                     width: 1,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: colorScheme.shadow.withValues(alpha: isDark ? .32 : .12),
+                      color: Colors.black.withValues(alpha: isDark ? .30 : .14),
                       blurRadius: 18,
                       offset: const Offset(0, 8),
                     ),

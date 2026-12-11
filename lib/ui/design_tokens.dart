@@ -17,21 +17,6 @@ abstract final class AppRadius {
   /// 取 32 配合 62~64 的胶囊高度即为全圆端；两处必须同源，避免再次
   /// 出现「底栏大圆角、迷你条小圆角」的视觉割裂（issue #6-2）。
   static const double pill = 32;
-
-  // —— Material 3 Expressive 超椭圆族谱 ——
-  // 与上面旧圆角并存：旧值仍被大量页面显式引用（不改动即保持原观感），
-  // 新组件与主题层统一走这几档，保证「带方形的圆」语言一致。
-  /// 按压态最小档（12）。
-  static const double expressiveXs = 12;
-
-  /// 小号部件常态档（16）。
-  static const double expressiveMd = 16;
-
-  /// 卡片/按钮常态档（24）。
-  static const double expressiveLg = 24;
-
-  /// 选中态 / 对话框 / 底部面板档（28）。
-  static const double expressiveXl = 28;
 }
 
 abstract final class AppSpacing {

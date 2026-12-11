@@ -77,6 +77,13 @@ dependencies:
   flutter_lyric: ^3.0.7
   flutter_rust_bridge: 2.12.0
   xml: ^6.5.0
+  # Material 3 tonal palette（HCT）算法：Monet/莫奈动态取色用它把种子色
+  # 转成 13 个色调 × 多个色相的调色板，再映射到 color roles。
+  # 版本与 Flutter 框架内编译的同一份算法对齐（0.13.0），避免两套 HCT
+  # 结果不一致；替代方案是自写 CAM16/HCT（约 600 行、需要 golden 校验），
+  # 或 dynamic_color 包（其 2.x 依赖 material_ui 新包，与本仓库的
+  # flutter/material.dart 版本线冲突，故不采用）。
+  material_color_utilities: ^0.13.0
   lpinyin: ^2.0.3
   connectivity_plus: ^7.3.1
   local_notifier: ^0.1.6

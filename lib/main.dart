@@ -40,6 +40,9 @@ import 'ui/desktop/desktop_tray.dart';
 import 'ui/desktop/desktop_window.dart';
 import 'ui/desktop/lyrics_overlay_window.dart';
 import 'ui/app_theme.dart';
+import 'ui/m3/interaction.dart';
+import 'ui/m3/m3_theme.dart';
+import 'ui/m3/monet_scheme_controller.dart';
 import 'ui/form_factor.dart';
 import 'ui/global_shortcuts.dart';
 import 'ui/keyboard_shortcuts.dart';
@@ -333,6 +336,12 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
   late final ThemeController _theme;
   late final LocalMusicController _localMusic;
 
+  /// Monet/莫奈取色控制器：种子色 → 亮/暗两套 M3 色板（带缓存）。
+  final MonetSchemeController _monet = MonetSchemeController.instance;
+
+  /// 输入方式（触摸/键盘/鼠标）：决定是否显示键盘焦点环。
+  final InputModeController _inputMode = InputModeController();
+
   /// AI/外部 DeepLink（shiyin://）：仅 Android 原生侧注册，其余平台为 null。
   DeepLinkService? _deepLink;
 
@@ -569,6 +578,9 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
         'desktopLyricsEnabled=${_player.desktopLyricsEnabled}');
     unawaited(NetworkMonitor.instance.start());
     _theme = widget.themeController;
+    // 莫奈取色读盘：本地缓存过种子色时首帧即用，没缓存过则异步补取
+    // （系统壁纸色 > 封面色 > 品牌默认色的降级链在控制器内）。
+    unawaited(_monet.load());
     // 手动切换外观模式时父级 build 不会重建（MaterialApp 由 AnimatedBuilder
     // 局部重建），需监听控制器同步主窗原生擦除底色。
     _theme.addListener(_syncWindowEraseBackground);
@@ -809,17 +821,15 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
     // 启动时（及主题相关重建时）同步主窗原生擦除底色；内部同值去重。
     _syncWindowEraseBackground();
     return AnimatedBuilder(
-      animation: _theme,
+      animation: Listenable.merge([_theme, _monet, _inputMode]),
       builder: (context, _) {
         final themeWatch = Stopwatch()..start();
-        final lightTheme = AppTheme.light(
-          seedColor: _theme.seedColor,
-          transparentBackground: _theme.backgroundEnabled,
-        );
-        final darkTheme = AppTheme.dark(
-          seedColor: _theme.seedColor,
-          transparentBackground: _theme.backgroundEnabled,
-        );
+        // —— Material 3 主题接管 ——
+        // 颜色不再经 AppTheme 手写 surface；由 Monet 控制器根据种子色
+        // （壁纸/封面/用户图/品牌）生成 6 级 surface container 的色板，
+        // 亮/暗两套按同一份种子色生成，切换深浅色不会跳色。
+        final lightTheme = M3Theme.build(_monet.light, desktop: isDesktopFormFactor);
+        final darkTheme = M3Theme.build(_monet.dark, desktop: isDesktopFormFactor);
         if (!_loggedThemeBuild) {
           _loggedThemeBuild = true;
           debugPrint(
@@ -835,6 +845,13 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
           theme: lightTheme,
           darkTheme: darkTheme,
           builder: (context, child) {
+            // 输入方式跟踪：触摸点击后不留焦点（消除点击后蓝色焦点框），
+            // 键盘 Tab 仍可聚焦并显示 M3 焦点环（见 m3/interaction.dart）。
+            final routeChild = child!;
+            child = InputModeTracker(
+              controller: _inputMode,
+              child: InputModeScope(notifier: _inputMode, child: routeChild),
+            );
             // 全局字体大小（保留系统无障碍缩放）。
             final baseScale = MediaQuery.textScalerOf(context).scale(1.0);
             final textScaler = TextScaler.linear(baseScale * _theme.fontScale);
@@ -861,7 +878,7 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
                     // →「全屏播放页快捷键（作用域在 Navigator 之上）」。
                     child: AppShortcutScope(
                       player: _player,
-                      child: child ?? const SizedBox.shrink(),
+                      child: routeChild,
                     ),
                   ),
                 ),

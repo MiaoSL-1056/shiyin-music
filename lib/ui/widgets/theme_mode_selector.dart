@@ -105,31 +105,18 @@ class _ThemeModeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final foreground = selected
-        ? colorScheme.onPrimaryContainer
+        ? colorScheme.primary
         : colorScheme.onSurfaceVariant;
-    // Material 3 Expressive：选中档换成 primaryContainer 实底 + 超椭圆
-    // 选中档圆角，未选中平铺在中位表面上；前景色随之取语义色对，
-    // 不再用主色描边（Expressive 用色阶而非描边表达选中）。
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      decoration: BoxDecoration(
-        color: selected
-            ? colorScheme.primaryContainer
-            : colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(
-          selected ? AppRadius.expressiveXl : AppRadius.expressiveMd,
-        ),
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(
-          selected ? AppRadius.expressiveXl : AppRadius.expressiveMd,
-        ),
-        border: Border.all(
-          color: selected
-              ? Colors.transparent
-              : colorScheme.outlineVariant.withValues(alpha: .6),
-          width: 1,
+
+    return Material(
+      color: selected
+          ? colorScheme.primaryContainer
+          : colorScheme.surfaceContainerHighest.withValues(alpha: .5),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(
+          color: selected ? colorScheme.primary : Colors.transparent,
+          width: 1.5,
         ),
       ),
       clipBehavior: Clip.antiAlias,

@@ -12,18 +12,14 @@ import '../../models/startup_page.dart';
 import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
 import '../widgets/lazy_indexed_stack.dart';
-import '../widgets/now_playing_disc.dart';
-import '../widgets/toast.dart';
-import '../widgets/touch_sidebar.dart';
+import '../widgets/mini_player.dart';
 import '../widgets/car_left_player_panel.dart';
-import '../adaptive_layout.dart';
+import '../m3/m3_navigation.dart';
+import '../m3/window_class.dart';
 import '../desktop/desktop_shell.dart';
-import '../design_tokens.dart';
-import '../expressive.dart';
 import '../keyboard_focus_guard.dart';
 import '../keyboard_shortcuts.dart';
 import '../form_factor.dart';
-import '../player/player_route.dart';
 import 'home_page.dart';
 import 'library_page.dart';
 import 'search_page.dart';
@@ -68,7 +64,6 @@ class _AppShellState extends State<AppShell> {
   late int _index; // 0=我的，1=推荐，2=排行榜，3=电台（启动页可配置）
   late int _lastHomeTab; // 最近浏览的首页子 tab（1=推荐, 2=排行榜, 3=电台）
   final _navigatorKey = GlobalKey<NavigatorState>();
-  DateTime? _lastRailHomeTapTime;
   DateTime? _lastDoubleTapExecutedTime;
 
   @override
@@ -284,9 +279,12 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
-    // Original Portrait Layout
-    final useTouchSidebar = AdaptiveLayout.isTouchSidebarWidth(size.width);
-    final portraitIndex = _getPortraitIndex();
+    // —— Material 3 导航外壳（按窗口宽度选 NavigationBar / Rail / Drawer）——
+    //
+    // 旧实现的分区是一维的「首页(含三个子 tab) + 我的」+ 居中唱片悬浮栏；
+    // 新实现把三个子 tab 提升为一级目的地，搜索成为独立入口，
+    // 导航形态交给 M3NavigationScaffold 按窗口宽度切换。
+    final scheme = Theme.of(context).colorScheme;
 
     final homePage = HomePage(
       key: _homeKey,
@@ -297,7 +295,7 @@ class _AppShellState extends State<AppShell> {
       theme: widget.theme,
       downloads: widget.downloads,
       localMusic: widget.localMusic,
-      // 同车机分支：在「我的」页保持最后的首页子 tab，防止 HomePage 收到
+      // 在「我的」页保持最后的首页子 tab，防止 HomePage 收到
       // sectionIndex 变化后动画回首页、经 onPageChanged 把用户弹回。
       sectionIndex: _index > 0 ? _index - 1 : _lastHomeTab - 1,
       onTabSwitch: (index) {
@@ -320,94 +318,85 @@ class _AppShellState extends State<AppShell> {
       localMusic: widget.localMusic,
     );
 
-    final pages = [homePage, libraryPage];
-
-    // 宽屏（平板）形态：迷你播放器停靠侧栏底部，主内容区不再叠全宽迷你条。
-    Widget mainContent = LazyIndexedStack(
-      index: portraitIndex,
-      children: pages,
-    );
-
-    if (useTouchSidebar) {
-      // 平板触屏侧栏：把首页三个子 tab（推荐/排行榜/电台）与「我的」
-      // 全部提升为一级导航，顶部搜索胶囊直达搜索页（替代被顶栏收起的
-      // 移动端搜索栏），底部停靠迷你播放器。
-      mainContent = Row(
-        children: [
-          TouchSidebar(
-            items: const [
-              TouchSidebarItem(
-                icon: Icons.explore_outlined,
-                activeIcon: Icons.explore_rounded,
-                label: '推荐',
-              ),
-              TouchSidebarItem(
-                icon: Icons.leaderboard_outlined,
-                activeIcon: Icons.leaderboard_rounded,
-                label: '排行榜',
-              ),
-              TouchSidebarItem(
-                icon: Icons.radio_outlined,
-                activeIcon: Icons.radio_rounded,
-                label: '电台',
-              ),
-              TouchSidebarItem(
-                icon: Icons.person_outline_rounded,
-                activeIcon: Icons.person_rounded,
-                label: '我的',
-              ),
-            ],
-            // 条目序号 → shellIndex（0=我的，1/2/3=首页子 tab）。
-            selectedIndex: _index == 0 ? 3 : _index - 1,
-            onSelect: (itemIndex) {
-              final shellIndex = itemIndex == 3 ? 0 : itemIndex + 1;
-              // 双击「推荐」：回顶 + 刷新（与底栏/旧 NavigationRail 行为一致）。
-              if (shellIndex == 1) {
-                final now = appShellNow();
-                if (_lastRailHomeTapTime != null &&
-                    now.difference(_lastRailHomeTapTime!) <
-                        const Duration(milliseconds: 350)) {
-                  _lastRailHomeTapTime = null;
-                  _handleHomeDoubleTap();
-                  return;
-                }
-                _lastRailHomeTapTime = now;
-              } else {
-                _lastRailHomeTapTime = null;
-              }
-              _setShellIndex(shellIndex);
-            },
-            onSearchTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => SearchPage(
-                  api: widget.api,
-                  auth: widget.auth,
-                  player: widget.player,
-                ),
-              ),
-            ),
-            player: widget.player,
-            auth: widget.auth,
-          ),
-          const VerticalDivider(width: 1, thickness: 1),
-          Expanded(child: mainContent),
-        ],
-      );
+    // 首页三 tab（推荐/排行榜/电台）共用同一个 HomePage 实例（内部 PageView
+    // 承载），「曲库」「我的」各自独立页面：所以导航索引 0..2 都映射到
+    // HomePage，第 3 项是曲库页，第 4 项仍复用「我的」页（LibraryPage）
+    // 并滚动到账号分节。
+    Widget contentFor(int navIndex) {
+      switch (navIndex) {
+        case 3:
+          return libraryPage;
+        case 4:
+          return libraryPage;
+        default:
+          return homePage;
+      }
     }
 
-    return Scaffold(
-      extendBody: true,
-      body: AdaptiveContentPadding(child: mainContent),
-      bottomNavigationBar: useTouchSidebar
-          ? null
-          : _FloatingBottomBar(
-              currentIndex: portraitIndex,
-              onTap: _setPortraitIndex,
-              onHomeDoubleTap: _handleHomeDoubleTap,
-              player: widget.player,
-              auth: widget.auth,
-            ),
+    final navIndex = _navIndexFromShellIndex(_index);
+    final body = Stack(
+      children: [
+        Positioned.fill(
+          child: contentFor(navIndex),
+        ),
+        // compact 形态下的迷你播放器（M3 底部卡片式，浮在导航栏之上）。
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 16,
+          child: MediaQuery.sizeOf(context).width >= M3WindowClass.compactMax
+              ? const SizedBox.shrink()
+              : MiniPlayer(player: widget.player, auth: widget.auth),
+        ),
+        // 搜索入口在 compact 形态由各页面顶部的 M3 SearchBar 承担；
+        // 宽屏形态由 NavigationRail 顶部按钮承担。
+      ],
     );
+
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      body: M3NavigationScaffold(
+        selectedIndex: navIndex,
+        onDestinationSelected: (i) {
+          final shellIndex = _shellIndexFromNavIndex(i);
+          if (shellIndex == _index) {
+            // 重复点当前目的地 = 回到顶部（M3 惯例）。
+            _handleHomeDoubleTap();
+            return;
+          }
+          _setShellIndex(shellIndex);
+        },
+        onSearch: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => SearchPage(
+              api: widget.api,
+              auth: widget.auth,
+              player: widget.player,
+            ),
+          ),
+        ),
+        body: body,
+        player: widget.player,
+      ),
+    );
+  }
+
+  /// shellIndex（0=我的，1/2/3=首页子 tab）→ 导航栏索引（0..4）。
+  int _navIndexFromShellIndex(int shellIndex) {
+    if (shellIndex == 0) return 4;
+    // 1..3 → 0..2
+    return (shellIndex - 1).clamp(0, 2);
+  }
+
+  /// 导航栏索引 → shellIndex。
+  int _shellIndexFromNavIndex(int navIndex) {
+    switch (navIndex) {
+      case 3: // 曲库
+      case 4: // 我的
+        return 0;
+      default:
+        return navIndex + 1;
+    }
   }
 
   Widget _buildCarTopNavBar(BuildContext context) {
@@ -565,228 +554,6 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// 悬浮胶囊底栏（实色，无 BackdropFilter）— 参考上游 ` _LiquidGlassBottomBar` 的居中唱片交互，
-/// 但以实色 + 轻阴影实现，避免 `ImageFilter.blur` 在车机/低端机上的离屏缓冲与掉帧。
-class _FloatingBottomBar extends StatefulWidget {
-  const _FloatingBottomBar({
-    required this.currentIndex,
-    required this.onTap,
-    this.onHomeDoubleTap,
-    required this.player,
-    required this.auth,
-  });
-
-  final int currentIndex;
-  final ValueChanged<int> onTap;
-  final VoidCallback? onHomeDoubleTap;
-  final PlayerController player;
-  final AuthController auth;
-
-  @override
-  State<_FloatingBottomBar> createState() => _FloatingBottomBarState();
-}
-
-class _FloatingBottomBarState extends State<_FloatingBottomBar> {
-  DateTime? _lastHomeTapTime;
-
-  void _handleHomeTap() {
-    // 双击检测只用这里的计时窗口：不注册 InkWell.onDoubleTap，
-    // 否则 Flutter 会为消歧而把每次单击推迟 ~300ms 才派发。
-    final now = appShellNow();
-    if (_lastHomeTapTime != null &&
-        now.difference(_lastHomeTapTime!) < const Duration(milliseconds: 350)) {
-      _lastHomeTapTime = null;
-      widget.onHomeDoubleTap?.call();
-      return;
-    }
-    _lastHomeTapTime = now;
-    widget.onTap(0);
-  }
-
-  void _handleLibraryTap() {
-    _lastHomeTapTime = null;
-    widget.onTap(1);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(24, 0, 24, bottomInset > 0 ? bottomInset : 12),
-        // Material 3 Expressive 导航条：容器用「方形调色板」超椭圆
-        // （surfaceContainer，比旧版纯白/深蓝灰更贴合色板且深浅一致），
-        // 选中项在容器内换成 primaryContainer 的 28 档胶囊。
-        child: Material(
-          type: MaterialType.transparency,
-          child: Container(
-            height: 64,
-            constraints: const BoxConstraints(maxWidth: 380),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(AppRadius.expressiveXl),
-              border: Border.all(
-                color: colorScheme.outlineVariant.withValues(alpha: .6),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: colorScheme.shadow.withValues(alpha: isDark ? .30 : .10),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Row(
-              children: [
-                _BottomNavItem(
-                  icon: Icons.home_outlined,
-                  activeIcon: Icons.home_rounded,
-                  label: '首页',
-                  selected: widget.currentIndex == 0,
-                  onTap: _handleHomeTap,
-                ),
-                _CenterDisc(player: widget.player, auth: widget.auth),
-                _BottomNavItem(
-                  icon: Icons.person_outline_rounded,
-                  activeIcon: Icons.person_rounded,
-                  label: '我的',
-                  selected: widget.currentIndex == 1,
-                  onTap: _handleLibraryTap,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomNavItem extends StatelessWidget {
-  const _BottomNavItem({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    // Expressive 导航选中态：图标 + 文字整体包进 primaryContainer 胶囊，
-    // 未选中只露图标与文字（不保留旧版「图标变主色 + 字号加粗」的弱态）。
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.expressiveXs),
-          splashColor: colorScheme.primary.withValues(alpha: .10),
-          highlightColor: Colors.transparent,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            decoration: BoxDecoration(
-              color: selected
-                  ? colorScheme.primaryContainer
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppRadius.expressiveXs),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  selected ? activeIcon : icon,
-                  size: 24,
-                  color: selected
-                      ? colorScheme.onPrimaryContainer
-                      : colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: selected
-                        ? ExpressiveTheme.emphasizedWeight
-                        : FontWeight.w600,
-                    color: selected
-                        ? colorScheme.onPrimaryContainer
-                        : colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-@visibleForTesting
-class CenterDisc extends StatelessWidget {
-  const CenterDisc({super.key, required this.player, required this.auth});
-
-  final PlayerController player;
-  final AuthController auth;
-
-  void _openPlayer(BuildContext context) {
-    // 无歌曲时不进播放页：首次安装尚未播放，直接给轻提示，避免白屏。
-    if (player.currentSong == null) {
-      Toast.info('先去挑选一首喜欢的歌曲吧');
-      return;
-    }
-    PlayerPageRoute.open(context, player: player, auth: auth);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    // 旋转唱片/环形进度/播放暂停叠加统一收敛在 NowPlayingDisc：
-    // 与详情页悬浮唱片同一套实现，避免两处各写一份动画逻辑。
-    return GestureDetector(
-      onTap: () => _openPlayer(context),
-      onLongPress: () {
-        if (player.currentSong != null) {
-          HapticFeedback.lightImpact();
-          player.togglePlay();
-        }
-      },
-      child: NowPlayingDisc(
-        player: player,
-        ringSize: 52,
-        coverSize: 42,
-        strokeWidth: 2.5,
-        ringBackgroundColor: colorScheme.outlineVariant.withValues(alpha: .35),
-        showTransportIcon: true,
-        showVinylDetail: false,
-        coverBorder: BorderSide(
-          color: Colors.white.withValues(alpha: .9),
-          width: 1.5,
-        ),
-      ),
-    );
-  }
-}
-
-typedef _CenterDisc = CenterDisc;
-
-/// 在已有 [TextScaler] 基础上再乘固定倍数（Flutter 内置 TextScaler 无 `*` 运算符）。
 class _RelativeTextScaler extends TextScaler {
   const _RelativeTextScaler({required this.base, required this.multiplier});
 

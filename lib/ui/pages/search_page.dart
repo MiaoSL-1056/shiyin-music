@@ -615,80 +615,94 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
 
+    // —— Material 3 搜索页 ——
+    //
+    // 旧实现：AppBar title 里塞自造胶囊输入框 + 右侧「取消/搜索」文字按钮，
+    // 内容区是自绘类型选择器浮在结果之上。
+    // 新实现用 M3 两大组件语义：
+    // - **SearchBar**：M3 的搜索输入角色（stadium 形、surfaceContainerHigh
+    //   底色、带 leading 图标与 trailing 清除），放在 AppBar 下方独立一行；
+    // - **SegmentedButton**：M3 的「视图切换」语义，替代结果类型胶囊。
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        toolbarHeight: 56,
-        titleSpacing: 4,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        // 搜索胶囊统一样式唯一来源：见 AppSearchField（与首页同高 36、
-        // 同圆角、同底色、同搜索图标与同提示样式，聚焦主色细边框由组件
-        // 内部自管，页内不再重复写 Container + TextField）。
-        // 胶囊左侧是识曲入口（isSupported 闸门：不支持平台不渲染，
-        // 行内只剩胶囊本身，维持原布局）。
-        title: Row(
+      backgroundColor: colorScheme.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (IdentifyService.isSupported) ...[
-              IconButton(
-                // 高度对齐 36 胶囊行：收紧约束与内边距，按钮不撑高标题行。
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 34, height: 36),
-                iconSize: 20,
-                tooltip: '听歌识曲',
-                icon: const Icon(Icons.graphic_eq_rounded),
-                onPressed: () => _openIdentify(context),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: '返回',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  if (IdentifyService.isSupported)
+                    IconButton(
+                      tooltip: '听歌识曲',
+                      onPressed: () => _openIdentify(context),
+                      icon: const Icon(Icons.graphic_eq),
+                    ),
+                ],
               ),
-              const SizedBox(width: 2),
-            ],
-            Expanded(
-              child: AppSearchField(
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SearchBar(
                 controller: _controller,
                 focusNode: _focusNode,
                 hintText: '搜索歌曲、歌手、专辑、歌单',
-                textInputAction: TextInputAction.search,
-                onEditingComplete: _handleEditingComplete,
+                leading: const Icon(Icons.search),
+                elevation: const WidgetStatePropertyAll<double>(0),
+                backgroundColor: WidgetStatePropertyAll(
+                  colorScheme.surfaceContainerHigh,
+                ),
+                trailing: [
+                  if (_controller.text.isNotEmpty)
+                    IconButton(
+                      tooltip: '清除',
+                      onPressed: () {
+                        _controller.clear();
+                        _onTextChanged();
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
                 onSubmitted: (_) => _onSubmitFromKeyboard(),
+                onTap: () => _focusNode.requestFocus(),
               ),
             ),
-          ],
-        ),
-        actions: [
-          // 有输入时是「搜索」，清空后变回「取消」（跨空/非空边界时
-          // _onTextChanged 会 setState，标签随之切换）。
-          TextButton(
-            onPressed: _controller.text.trim().isEmpty
-                ? () => Navigator.of(context).pop()
-                : _onSubmit,
-            child: Text(
-              _controller.text.trim().isEmpty ? '取消' : '搜索',
-              style: TextStyle(
-                color: colorScheme.primary,
-                fontWeight: FontWeight.w700,
-              ),
+            _SearchTypeBar(
+              current: _searchType,
+              onChanged: _switchSearchType,
             ),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: AdaptiveContentPadding(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: AnimatedBuilder(
-                animation: widget.auth,
-                builder: (context, _) => _buildBody(context),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: AnimatedBuilder(
+                          animation: widget.auth,
+                          builder: (context, _) => _buildBody(context),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: MediaQuery.paddingOf(context).bottom + 10,
+                        child: MiniPlayerSlot(
+                          player: widget.player,
+                          auth: widget.auth,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            // 桌面端内容区已有常驻 DesktopPlayerBar，MiniPlayerSlot 在桌面
-            // 形态下不挂载，避免内容区底部叠两层播放条。
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: MediaQuery.paddingOf(context).bottom + 10,
-              child: MiniPlayerSlot(player: widget.player, auth: widget.auth),
             ),
           ],
         ),
@@ -699,17 +713,8 @@ class _SearchPageState extends State<SearchPage> {
   Widget _buildBody(BuildContext context) {
     final text = _controller.text.trim();
 
-    return Column(
-      children: [
-        // 搜索类型切换
-        if (text.isNotEmpty || _searched)
-          _SearchTypeSelector(
-            type: _searchType,
-            onChanged: _switchSearchType,
-          ),
-        Expanded(child: _buildContent(context, text)),
-      ],
-    );
+    // 类型切换已提升到页面顶部（_SearchTypeBar），正文只负责内容。
+    return _buildContent(context, text);
   }
 
   Widget _buildContent(BuildContext context, String text) {
@@ -1956,78 +1961,47 @@ class _CarHotSearchColumn extends StatelessWidget {
 // 搜索类型选择器
 // ---------------------------------------------------------------------------
 
-class _SearchTypeSelector extends StatelessWidget {
-  const _SearchTypeSelector({required this.type, required this.onChanged});
+/// M3 搜索结果类型切换：SegmentedButton（视图切换语义），
+/// 替代旧的自绘胶囊条（自绘 hover/focus/按压态不如组件语义可靠）。
+class _SearchTypeBar extends StatelessWidget {
+  const _SearchTypeBar({required this.current, required this.onChanged});
 
-  final _SearchType type;
+  final _SearchType current;
   final ValueChanged<_SearchType> onChanged;
 
-  static const _labels = {
-    _SearchType.song: '歌曲',
-    _SearchType.artist: '歌手',
-    _SearchType.album: '专辑',
-    _SearchType.playlist: '歌单',
+  static const Map<_SearchType, (String, IconData)> _meta = {
+    _SearchType.song: ('歌曲', Icons.music_note),
+    _SearchType.artist: ('歌手', Icons.person_outline),
+    _SearchType.album: ('专辑', Icons.album_outlined),
+    _SearchType.playlist: ('歌单', Icons.queue_music),
   };
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
-      child: Row(
-        children: [
-          for (final t in _SearchType.values) ...[
-            MouseRegion(
-              cursor: isDesktopFormFactor
-                  ? SystemMouseCursors.click
-                  : MouseCursor.defer,
-              child: GestureDetector(
-                onTap: () => onChanged(t),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: type == t
-                        ? colorScheme.primary.withValues(alpha: .12)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: type == t
-                          ? colorScheme.primary.withValues(alpha: .4)
-                          : colorScheme.outlineVariant.withValues(alpha: .5),
-                    ),
-                  ),
-                  child: Text(
-                    _labels[t]!,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: type == t
-                          ? colorScheme.primary
-                          : colorScheme.onSurfaceVariant,
-                      fontWeight: type == t
-                          ? (isDesktopFormFactor
-                              ? FontWeight.w700
-                              : FontWeight.w800)
-                          : FontWeight.w500,
-                    ),
-                  ),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<_SearchType>(
+            showSelectedIcon: false,
+            segments: [
+              for (final t in _SearchType.values)
+                ButtonSegment<_SearchType>(
+                  value: t,
+                  icon: Icon(_meta[t]!.$2, size: 18),
+                  label: Text(_meta[t]!.$1),
                 ),
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-        ],
+            ],
+            selected: {current},
+            onSelectionChanged: (values) => onChanged(values.first),
+          ),
+        ),
       ),
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// 歌手搜索结果
-// ---------------------------------------------------------------------------
 
 class _ArtistResults extends StatelessWidget {
   const _ArtistResults({

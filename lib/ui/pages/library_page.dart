@@ -19,6 +19,7 @@ import 'cloud_drive_page.dart';
 import 'downloaded_songs_page.dart';
 import 'library_section_controller.dart';
 import 'playback_history_page.dart';
+import 'search_page.dart';
 import 'playlist_detail_page.dart';
 import 'settings_page.dart';
 import 'local_songs_page.dart';
@@ -158,6 +159,143 @@ class LibraryPageState extends State<LibraryPage> {
   bool _isLandscape(BuildContext ctx) {
     final size = MediaQuery.sizeOf(ctx);
     return size.width > size.height;
+  }
+
+  /// M3 分区列表：每个分组 = 一个 filled 卡片容器（group container），
+  /// 组头用 ListTile（图标 + 标题 + 尾部动作），展开后列出内容。
+  List<Widget> _buildSections(
+    BuildContext context, {
+    required List<PlaylistSummary> created,
+    required List<PlaylistSummary> collected,
+    required List<PlaylistSummary> albums,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget group({
+      required String title,
+      required int count,
+      required bool expanded,
+      required VoidCallback onToggle,
+      required Widget child,
+      List<Widget> trailingActions = const [],
+      Key? key,
+    }) {
+      return SliverToBoxAdapter(
+        key: key,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Card(
+            color: scheme.surfaceContainerLow,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                  leading: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                  title: Text('$title${count > 0 ? ' · $count' : ''}'),
+                  onTap: onToggle,
+                  trailing: trailingActions.isEmpty
+                      ? null
+                      : Row(mainAxisSize: MainAxisSize.min, children: trailingActions),
+                ),
+                if (expanded) ...[
+                  const Divider(height: 1),
+                  Padding(padding: const EdgeInsets.all(12), child: child),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return [
+      group(
+        key: const ValueKey('m3_group_created'),
+        title: '我创建的歌单',
+        count: created.length,
+        expanded: _sections.createdExpanded,
+        onToggle: () => _sections.setCreatedExpanded(!_sections.createdExpanded),
+        trailingActions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: '新建歌单',
+            onPressed: _showCreatePlaylistDialog,
+          ),
+          if (created.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.sort),
+              tooltip: '排序方式: $_sortModeLabel',
+              onPressed: () => _showSortSheet(context),
+            ),
+        ],
+        child: _multiSelectMode && _selectedSection == 'created'
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _MultiSelectBar(
+                    selectedCount: _selectedIds.length,
+                    onCancel: _exitMultiSelect,
+                    onDelete: () => _deleteSelected(created),
+                  ),
+                  _PlaylistGroup(
+                    playlists: created,
+                    multiSelectMode: true,
+                    selectedIds: _selectedIds,
+                    onOpen: _openPlaylist,
+                    onTapInMultiSelect: _toggleSelected,
+                  ),
+                ],
+              )
+            : (created.isEmpty
+                ? const _EmptyGroup()
+                : _PlaylistGroup(
+                    playlists: created,
+                    onOpen: _openPlaylist,
+                    onLongPress: (playlist) => _enterMultiSelect('created', playlist),
+                  )),
+      ),
+      group(
+        key: const ValueKey('m3_group_collected'),
+        title: '我收藏的歌单',
+        count: collected.length,
+        expanded: _sections.collectedExpanded,
+        onToggle: () => _sections.setCollectedExpanded(!_sections.collectedExpanded),
+        child: collected.isEmpty
+            ? const _EmptyGroup()
+            : _PlaylistGroup(playlists: collected, onOpen: _openPlaylist),
+      ),
+      if (albums.isNotEmpty)
+        group(
+          key: const ValueKey('m3_group_albums'),
+          title: '收藏的专辑',
+          count: albums.length,
+          expanded: _sections.albumsExpanded,
+          onToggle: () => _sections.setAlbumsExpanded(!_sections.albumsExpanded),
+          child: albums.isEmpty
+              ? const _EmptyGroup()
+              : _PlaylistGroup(playlists: albums, onOpen: _openPlaylist),
+        ),
+      if (!widget.theme.libraryCloudInQuickGrid)
+        group(
+          key: const ValueKey('m3_group_cloud'),
+          title: '我的云盘',
+          count: 0,
+          expanded: _sections.cloudExpanded,
+          onToggle: () => _sections.setCloudExpanded(!_sections.cloudExpanded),
+          child: _CloudDriveSectionItem(onTap: _openCloudDrive),
+        ),
+    ];
+  }
+
+  void _openSearch() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchPage(
+          api: widget.api,
+          auth: widget.auth,
+          player: widget.player,
+        ),
+      ),
+    );
   }
 
   void _openSettings() {
@@ -379,276 +517,154 @@ class LibraryPageState extends State<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        SafeArea(
-          bottom: false,
-          child: AnimatedBuilder(
-            animation: Listenable.merge([
-              widget.auth,
-              widget.downloads,
-              widget.localMusic,
-            ]),
-            builder: (context, _) {
-              final created = widget.auth.createdPlaylists;
-              final collected = widget.auth.collectedPlaylists;
-              final albums = widget.auth.collectedAlbums;
-              final sortedCreated = _sortedPlaylists(created);
-              final sortedCollected = _sortedPlaylists(collected);
-              final sortedAlbums = _sortedPlaylists(albums);
-
-              return CustomScrollView(
-                controller: _scrollController,
-                slivers: [
-                  // 1. 顶部 Header
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 14, 12, 0),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '我的',
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 22,
-                                  ),
-                            ),
-                          ),
-                          if (!(_isLandscape(context) && widget.theme.carModeEnabled))
-                            IconButton(
-                              tooltip: '设置',
-                              mouseCursor: SystemMouseCursors.click,
-                              onPressed: _openSettings,
-                              icon: const Icon(Icons.settings_rounded),
-                              iconSize: 22,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                        ],
-                      ),
+    final scheme = Theme.of(context).colorScheme;
+    // —— M3「我的」页 ——
+    // 旧实现：Stack + 左上角大字标题 + 设置图标散在行内，内容满宽铺开。
+    // 新实现用 M3 large app bar 语义：标题区（headline）独立一行、
+    // 动作收进 AppBar 动作位（最多 2 个），内容限宽 1200 并留 expanded
+    // 边距；分区标题与卡片均由主题里的 M3 组件语义驱动。
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '我的',
+                      style: Theme.of(context).textTheme.headlineMedium,
                     ),
                   ),
-
-                  // 2. 用户资料头部（同款用户区域）
-                  // 整块可点：打开「切换账号」面板（多账号免验证码切换入口）。
-                  // 包装放在调用点而不是 _UserProfileHeader 内部，避免为了多一层
-                  // GestureDetector 把整个 Header 函数做纯空白重排。
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 12, 12, 0),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => showAccountSwitcherSheet(
-                          context,
-                          widget.auth,
-                          widget.api,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _UserProfileHeader(auth: widget.auth),
-                            ),
-                            // 可点提示（整块可点，这里只给一个视觉线索）
-                            Icon(
-                              Icons.unfold_more_rounded,
-                              size: 20,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant
-                                  .withValues(alpha: .7),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  IconButton(
+                    tooltip: '搜索',
+                    onPressed: _openSearch,
+                    icon: const Icon(Icons.search),
                   ),
-
-                  // 3. 同款 2x2 核心功能卡片网格（我喜欢、最近播放、本地音乐、已下载）
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
-                      child: _LibraryQuickGrid(
-                        auth: widget.auth,
-                        downloads: widget.downloads,
-                        localMusic: widget.localMusic,
-                        onOpenLiked: widget.auth.likedPlaylist == null
-                            ? null
-                            : () => _openPlaylist(widget.auth.likedPlaylist!),
-                        onOpenRecent: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => PlaybackHistoryPage(
-                              api: widget.api,
-                              auth: widget.auth,
-                              player: widget.player,
-                            ),
-                          ),
-                        ),
-                        onOpenLocal: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => LocalSongsPage(
-                              player: widget.player,
-                              auth: widget.auth,
-                              localMusic: widget.localMusic,
-                            ),
-                          ),
-                        ),
-                        onOpenDownloads: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => DownloadedSongsPage(
-                              api: widget.api,
-                              auth: widget.auth,
-                              player: widget.player,
-                              downloads: widget.downloads,
-                            ),
-                          ),
-                        ),
-                        // 云盘入口位置（设置-外观与个性化-字体与布局可切）：
-                        // 默认留在页面底部的「我的云盘」折叠分组（issue #45
-                        // 之前的原形态）；打开开关后才前移到这一排快捷网格。
-                        onOpenCloud: widget.theme.libraryCloudInQuickGrid
-                            ? _openCloudDrive
-                            : null,
-                      ),
+                  if (!(_isLandscape(context) && widget.theme.carModeEnabled))
+                    IconButton(
+                      tooltip: '设置',
+                      onPressed: _openSettings,
+                      icon: const Icon(Icons.settings_outlined),
                     ),
-                  ),
-
-                  const SliverToBoxAdapter(child: SizedBox(height: 20)),
-
-                  // 4. 折叠分组 1：我创建的歌单
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: _CollapsibleSection(
-                        title: '我创建的歌单',
-                        count: created.length,
-                        isExpanded: _sections.createdExpanded,
-                        onToggle: () => _sections.setCreatedExpanded(
-                            !_sections.createdExpanded),
-                        trailingActions: [
-                          IconButton(
-                            icon: const Icon(Icons.add_rounded, size: 20),
-                            visualDensity: VisualDensity.compact,
-                            tooltip: '新建歌单',
-                            mouseCursor: SystemMouseCursors.click,
-                            onPressed: _showCreatePlaylistDialog,
-                          ),
-                          if (created.isNotEmpty)
-                            IconButton(
-                              icon: const Icon(Icons.sort_rounded, size: 19),
-                              visualDensity: VisualDensity.compact,
-                              tooltip: '排序方式: $_sortModeLabel',
-                              mouseCursor: SystemMouseCursors.click,
-                              onPressed: () => _showSortSheet(context),
-                            ),
-                        ],
-                        child: _multiSelectMode && _selectedSection == 'created'
-                            ? Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _MultiSelectBar(
-                                    selectedCount: _selectedIds.length,
-                                    onCancel: _exitMultiSelect,
-                                    onDelete: () => _deleteSelected(sortedCreated),
-                                  ),
-                                  _PlaylistGroup(
-                                    playlists: sortedCreated,
-                                    multiSelectMode: true,
-                                    selectedIds: _selectedIds,
-                                    onOpen: _openPlaylist,
-                                    onTapInMultiSelect: _toggleSelected,
-                                  ),
-                                ],
-                              )
-                            : (sortedCreated.isEmpty
-                                ? const _EmptyGroup()
-                                : _PlaylistGroup(
-                                    playlists: sortedCreated,
-                                    onOpen: _openPlaylist,
-                                    onLongPress: (playlist) =>
-                                        _enterMultiSelect('created', playlist),
-                                  )),
-                      ),
-                    ),
-                  ),
-
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-
-                  // 5. 折叠分组 2：我收藏的歌单
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: _CollapsibleSection(
-                        title: '我收藏的歌单',
-                        count: collected.length,
-                        isExpanded: _sections.collectedExpanded,
-                        onToggle: () => _sections.setCollectedExpanded(
-                            !_sections.collectedExpanded),
-                        child: sortedCollected.isEmpty
-                            ? const _EmptyGroup()
-                            : _PlaylistGroup(
-                                playlists: sortedCollected,
-                                onOpen: _openPlaylist,
-                              ),
-                      ),
-                    ),
-                  ),
-
-                  // 6. 折叠分组 3：收藏的专辑（若有或需要展示）
-                  if (albums.isNotEmpty) ...[
-                    const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: _CollapsibleSection(
-                          title: '收藏的专辑',
-                          count: albums.length,
-                          isExpanded: _sections.albumsExpanded,
-                          onToggle: () => _sections.setAlbumsExpanded(
-                              !_sections.albumsExpanded),
-                          child: sortedAlbums.isEmpty
-                              ? const _EmptyGroup()
-                              : _PlaylistGroup(
-                                  playlists: sortedAlbums,
-                                  onOpen: _openPlaylist,
-                                ),
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  // 7. 折叠分组 4：我的云盘。
-                  // 默认位置（issue #45 把它前移到快捷网格，这里做成可选：
-                  // 关掉开关就回到改动前的底部折叠分组）。
-                  if (!widget.theme.libraryCloudInQuickGrid) ...[
-                    const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: _CollapsibleSection(
-                          title: '我的云盘',
-                          isExpanded: _sections.cloudExpanded,
-                          onToggle: () => _sections
-                              .setCloudExpanded(!_sections.cloudExpanded),
-                          child: _CloudDriveSectionItem(
-                            onTap: _openCloudDrive,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  // 底部安全留白，避免内容被悬浮黑胶底栏遮挡
-                  const SliverToBoxAdapter(child: SizedBox(height: 120)),
                 ],
-              );
-            },
-          ),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([
+                      widget.auth,
+                      widget.downloads,
+                      widget.localMusic,
+                    ]),
+                    builder: (context, _) {
+                      final created = widget.auth.createdPlaylists;
+                      final collected = widget.auth.collectedPlaylists;
+                      final albums = widget.auth.collectedAlbums;
+                      final sortedCreated = _sortedPlaylists(created);
+                      final sortedCollected = _sortedPlaylists(collected);
+                      final sortedAlbums = _sortedPlaylists(albums);
+
+                      return CustomScrollView(
+                        controller: _scrollController,
+                        slivers: [
+                          // 2. 用户资料头部（M3 filled card 形态）
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => showAccountSwitcherSheet(
+                                  context,
+                                  widget.auth,
+                                  widget.api,
+                                ),
+                                child: Card(
+                                  color: scheme.surfaceContainerHigh,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: _UserProfileHeader(auth: widget.auth),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          // 3. M3 四大入口：2×2 的 filled card 网格
+                          //（我喜欢 / 最近播放 / 本地音乐 / 已下载）。
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                              child: _LibraryQuickGrid(
+                                auth: widget.auth,
+                                downloads: widget.downloads,
+                                localMusic: widget.localMusic,
+                                onOpenLiked: widget.auth.likedPlaylist == null
+                                    ? null
+                                    : () => _openPlaylist(widget.auth.likedPlaylist!),
+                                onOpenRecent: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => PlaybackHistoryPage(
+                                      api: widget.api,
+                                      auth: widget.auth,
+                                      player: widget.player,
+                                    ),
+                                  ),
+                                ),
+                                onOpenLocal: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => LocalSongsPage(
+                                      player: widget.player,
+                                      auth: widget.auth,
+                                      localMusic: widget.localMusic,
+                                    ),
+                                  ),
+                                ),
+                                onOpenDownloads: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => DownloadedSongsPage(
+                                      api: widget.api,
+                                      auth: widget.auth,
+                                      player: widget.player,
+                                      downloads: widget.downloads,
+                                    ),
+                                  ),
+                                ),
+                                onOpenCloud: widget.theme.libraryCloudInQuickGrid
+                                    ? _openCloudDrive
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                          // 4–7. 分区列表（创建 / 收藏 / 专辑 / 云盘）
+                          ..._buildSections(
+                            context,
+                            created: sortedCreated,
+                            collected: sortedCollected,
+                            albums: sortedAlbums,
+                          ),
+                          // 导航栏留白
+                          const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
+
 }
 // --- 1. 用户资料头部 (User Profile Header) ---
 

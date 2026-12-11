@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'design_tokens.dart';
-import 'expressive.dart';
 import 'form_factor.dart';
 
 class AppTheme {
@@ -41,7 +40,30 @@ class AppTheme {
     final isDark = brightness == Brightness.dark;
     // 桌面形态（OS 判定）才注入桌面主题层；测试经 debugDesktopFormFactorOverride 覆盖。
     final desktop = isDesktopFormFactor;
-    final scheme = _expressiveScheme(seedColor, brightness);
+    final scheme = ColorScheme.fromSeed(seedColor: seedColor, brightness: brightness)
+        .copyWith(
+          primary: isDark ? _lighten(seedColor, 0.18) : seedColor,
+          secondary: musicRed,
+          tertiary: const Color(0xFF24C768),
+          surface: isDark ? const Color(0xFF0B0C10) : Colors.white,
+          surfaceContainerLowest: isDark
+              ? const Color(0xFF06070A)
+              : Colors.white,
+          surfaceContainer: isDark
+              ? const Color(0xFF151820)
+              : const Color(0xFFF4F7FB),
+          surfaceContainerHighest: isDark
+              ? const Color(0xFF202430)
+              : const Color(0xFFEFF5FF),
+          onSurface: isDark ? Colors.white : const Color(0xFF080B12),
+          onSurfaceVariant: isDark
+              ? const Color(0xFFB0B8C6)
+              : const Color(0xFF6F7785),
+          outline: isDark ? const Color(0xFF4D5668) : const Color(0xFFD2DAE7),
+          outlineVariant: isDark
+              ? const Color(0xFF303747)
+              : const Color(0xFFE7EDF7),
+        );
 
     return ThemeData(
       useMaterial3: true,
@@ -85,7 +107,6 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
-        scrolledUnderElevation: 0,
         backgroundColor: transparentBackground
             ? Colors.transparent
             : Colors.transparent,
@@ -122,101 +143,122 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        color: scheme.surfaceContainerLow,
+        color: scheme.surface,
         surfaceTintColor: Colors.transparent,
-        shape: ExpressiveShape.card(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
-      // —— M3 Expressive 组件层（见 expressive.dart）——
-      // 可变圆角（按压 12 → 常态 16 → 选中 28）+ 按压字形宽度 + 弹性回弹。
-      filledButtonTheme: ExpressiveTheme.filledButton(desktop),
-      elevatedButtonTheme: ExpressiveTheme.elevatedButton(desktop),
-      outlinedButtonTheme: ExpressiveTheme.outlinedButton(desktop),
-      textButtonTheme: ExpressiveTheme.textButton(desktop),
-      segmentedButtonTheme: ExpressiveTheme.segmentedButton(),
-      chipTheme: ExpressiveTheme.chip(scheme),
-      floatingActionButtonTheme: ExpressiveTheme.fab(scheme),
-      checkboxTheme: ExpressiveTheme.checkbox(scheme),
-      radioTheme: ExpressiveTheme.radio(scheme, desktop),
-      progressIndicatorTheme: ExpressiveTheme.progressIndicator(scheme),
-      dialogTheme: ExpressiveTheme.dialog(scheme),
-      snackBarTheme: ExpressiveTheme.snackBar(scheme),
-      // 底部弹窗：桌面沿用原有紧凑 10px 顶部圆角；触屏改用 Expressive
-      // 「矮款底部面板」——顶部圆角 28，拖拽把手加长加粗。
-      bottomSheetTheme: desktop
-          ? BottomSheetThemeData(
-              backgroundColor: scheme.surface,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              modalBackgroundColor: scheme.surfaceContainerLow,
-              modalElevation: 0,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(AppRadius.sheet),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              dragHandleColor: isDark
-                  ? Colors.white.withValues(alpha: .28)
-                  : Colors.black.withValues(alpha: .20),
-              dragHandleSize: const Size(36, 4),
-            )
-          : BottomSheetThemeData(
-              backgroundColor: scheme.surfaceContainerLow,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              modalBackgroundColor: scheme.surfaceContainerLow,
-              modalElevation: 0,
-              showDragHandle: true,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(AppRadius.expressiveXl),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              dragHandleColor: scheme.onSurfaceVariant.withValues(alpha: .4),
-              dragHandleSize: const Size(32, 4),
-            ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.sheet),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        dragHandleColor: isDark
+            ? Colors.white.withValues(alpha: .28)
+            : Colors.black.withValues(alpha: .20),
+        dragHandleSize: const Size(36, 4),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 44),
+          textStyle: TextStyle(
+            fontWeight: desktop ? FontWeight.w700 : FontWeight.w800,
+          ),
+          shape: const StadiumBorder(),
+        ).copyWith(
+          mouseCursor: desktop
+              ? WidgetStateProperty.resolveWith<MouseCursor>(
+                  (states) => states.contains(WidgetState.disabled)
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.click,
+                )
+              : null,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(
-          alpha: isDark ? 1 : .55,
-        ),
+        fillColor: isDark ? const Color(0xFF171A22) : Colors.white,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: .72),
+          ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          borderSide: BorderSide(color: scheme.primary, width: 1.6),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.primary, width: 1.3),
         ),
       ),
       // —— 桌面形态专属主题层 ——
       // 移动端/车机对应项为 null（= Flutter 默认），主题逐项不变。
-      listTileTheme: desktop
-          ? ListTileThemeData(
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(
-                  Radius.circular(AppRadius.expressiveMd),
+      elevatedButtonTheme: desktop
+          ? ElevatedButtonThemeData(
+              style: ButtonStyle(
+                mouseCursor: WidgetStateProperty.resolveWith<MouseCursor>(
+                  (states) => states.contains(WidgetState.disabled)
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.click,
                 ),
               ),
+            )
+          : null,
+      outlinedButtonTheme: desktop
+          ? OutlinedButtonThemeData(
+              style: ButtonStyle(
+                mouseCursor: WidgetStateProperty.resolveWith<MouseCursor>(
+                  (states) => states.contains(WidgetState.disabled)
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.click,
+                ),
+              ),
+            )
+          : null,
+      textButtonTheme: desktop
+          ? TextButtonThemeData(
+              style: ButtonStyle(
+                mouseCursor: WidgetStateProperty.resolveWith<MouseCursor>(
+                  (states) => states.contains(WidgetState.disabled)
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.click,
+                ),
+              ),
+            )
+          : null,
+      listTileTheme: desktop
+          ? ListTileThemeData(
               mouseCursor: WidgetStateProperty.resolveWith<MouseCursor>(
                 (states) => states.contains(WidgetState.disabled)
                     ? SystemMouseCursors.basic
                     : SystemMouseCursors.click,
               ),
             )
-          : ListTileThemeData(
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(
-                  Radius.circular(AppRadius.expressiveMd),
-                ),
+          : null,
+      switchTheme: desktop
+          ? SwitchThemeData(
+              mouseCursor: WidgetStateProperty.resolveWith<MouseCursor>(
+                (states) => states.contains(WidgetState.disabled)
+                    ? SystemMouseCursors.basic
+                    : SystemMouseCursors.click,
               ),
-            ),
-      switchTheme: ExpressiveTheme.switchTheme(scheme, desktop),
+            )
+          : null,
+      radioTheme: desktop
+          ? RadioThemeData(
+              mouseCursor: WidgetStateProperty.resolveWith<MouseCursor>(
+                (states) => states.contains(WidgetState.disabled)
+                    ? SystemMouseCursors.basic
+                    : SystemMouseCursors.click,
+              ),
+            )
+          : null,
       scrollbarTheme: desktop ? _desktopScrollbarTheme(scheme) : null,
       tooltipTheme: desktop
           ? const TooltipThemeData(
@@ -226,33 +268,6 @@ class AppTheme {
       pageTransitionsTheme: desktop
           ? const PageTransitionsTheme(builders: _desktopPageTransitions)
           : null,
-    );
-  }
-
-  /// Material 3 Expressive 配色：以用户种子色走 `expressive` 动态配色
-  /// 变体（高彩度柔和调、三级色与种子色拉开色相），再按本项目既有
-  /// 语义覆写表面/文字层级。与改造前相比多出的信息只有「色板变体」，
-  /// 所有角色名不变，残留调用点无需改动。
-  static ColorScheme _expressiveScheme(Color seedColor, Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    return ColorScheme.fromSeed(
-      seedColor: seedColor,
-      brightness: brightness,
-      dynamicSchemeVariant: DynamicSchemeVariant.expressive,
-    ).copyWith(
-      primary: isDark ? _lighten(seedColor, 0.18) : seedColor,
-      secondary: musicRed,
-      tertiary: const Color(0xFF24C768),
-      surface: isDark ? const Color(0xFF0B0C10) : Colors.white,
-      surfaceContainerLowest: isDark ? const Color(0xFF06070A) : Colors.white,
-      surfaceContainer: isDark ? const Color(0xFF151820) : const Color(0xFFF4F7FB),
-      surfaceContainerHighest: isDark
-          ? const Color(0xFF202430)
-          : const Color(0xFFEFF5FF),
-      onSurface: isDark ? Colors.white : const Color(0xFF080B12),
-      onSurfaceVariant: isDark ? const Color(0xFFB0B8C6) : const Color(0xFF6F7785),
-      outline: isDark ? const Color(0xFF4D5668) : const Color(0xFFD2DAE7),
-      outlineVariant: isDark ? const Color(0xFF303747) : const Color(0xFFE7EDF7),
     );
   }
 

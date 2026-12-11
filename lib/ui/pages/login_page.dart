@@ -9,7 +9,6 @@ import '../../config/app_config.dart';
 import '../../controllers/auth_controller.dart';
 import '../../models/music_models.dart';
 import '../../services/music_api.dart';
-import '../desktop/desktop_window_controls.dart';
 import '../form_factor.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/saved_accounts_quick_login.dart';
@@ -451,137 +450,139 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
 
+    // —— Material 3 登录页 ——
+    //
+    // 旧实现：全屏渐变 + 自绘装饰画 + 顶部左对齐标题堆叠。
+    // 新实现按 M3「single-pane / compact 的 main-content 布局」重建：
+    // 顶部大标题区（display/headline 档）+ 居中最大 480dp 的表单卡片 +
+    // 分段选择（M3 SegmentedButton）切换登录方式，背景只用
+    // surfaceContainer 色阶（无渐变、无装饰画）。
+    final scheme = colorScheme;
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: isDark
-                ? const [Color(0xFF10233A), Color(0xFF06070A)]
-                : const [Color(0xFFDCEEFF), Color(0xFFF7FBFF), Colors.white],
-            stops: isDark ? const [0, 1] : const [0, .58, 1],
-          ),
-        ),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _LoginBackgroundPainter(
-                  primary: colorScheme.primary,
-                  secondary: colorScheme.secondary,
-                  outline: colorScheme.outlineVariant,
-                  isDark: isDark,
+      backgroundColor: scheme.surface,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 840;
+            final form = _buildLoginForm(context, scheme);
+            return Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  isDesktopFormFactor ? 56 : 24,
+                  24,
+                  24 + MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // compact 占满；medium/expanded 限宽 480（M3 表单推荐值）。
+                    maxWidth: wide ? 480 : double.infinity,
+                    minHeight: math.max(0, constraints.maxHeight - 200),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (wide) const SizedBox(height: 40),
+                      _LoginHeader(colorScheme: scheme),
+                      const SizedBox(height: 32),
+                      form,
+                    ],
+                  ),
                 ),
               ),
-            ),
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return SingleChildScrollView(
-                    // 桌面端顶部给窗口控制浮层（40px 拖拽条）让位。
-                    padding: EdgeInsets.fromLTRB(
-                      22,
-                      isDesktopFormFactor ? 48 : 34,
-                      22,
-                      24,
-                    ),
-                    child: ConstrainedBox(
-                      // clamp 防止横屏矮屏下 maxHeight - 58 为负导致断言失败
-                      constraints: BoxConstraints(
-                        minHeight: math.max(0.0, constraints.maxHeight - 58),
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 440),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // 添加账号模式：本页是 push 出来的，需要显式关闭
-                              // 入口（主形态下登录页是 home，没有系统返回键）。
-                              if (widget.isAddAccount)
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: IconButton(
-                                    tooltip: '关闭',
-                                    onPressed: () =>
-                                        Navigator.of(context).maybePop(),
-                                    icon: const Icon(Icons.close_rounded),
-                                    color: colorScheme.onSurfaceVariant,
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                ),
-                              _LoginHeader(colorScheme: colorScheme),
-                              // 「已保存账号」快速登录区（免验证码切回老账号）。
-                              // 区块自带上下间距与空态：无账号时它返回
-                              // SizedBox.shrink，所以这里**不再**补 SizedBox，
-                              // 否则空列表会留下一段空白。
-                              // 「添加账号」模式由切换面板 push 出来，本页的
-                              // 目的就是加新账号，不给旧账号入口。
-                              if (!widget.isAddAccount)
-                                SavedAccountsQuickLogin(auth: widget.auth),
-                              const SizedBox(height: 28),
-                              _LoginTabBar(
-                                selectedIndex: _tabIndex,
-                                onChanged: (i) {
-                                  setState(() => _tabIndex = i);
-                                  if (i == 1) {
-                                    _loadQrCode();
-                                  } else {
-                                    // 切回手机号登录时停止二维码轮询与自动换码
-                                    _qrPollTimer?.cancel();
-                                    _qrRotateTimer?.cancel();
-                                  }
-                                },
-                              ),
-                              const SizedBox(height: 20),
-                              if (_tabIndex == 0)
-                                _LoginForm(
-                                  auth: widget.auth,
-                                  codeController: _codeController,
-                                  codeFocus: _codeFocus,
-                                  codeSeconds: _codeSeconds,
-                                  errorText:
-                                      _localError ?? widget.auth.errorMessage,
-                                  mobileController: _mobileController,
-                                  mobileFocus: _mobileFocus,
-                                  onLogin: _login,
-                                  onSendCode: _sendCode,
-                                )
-                              else
-                                _QrLoginForm(
-                                  qrCode: _qrCode,
-                                  isLoading: _qrLoading,
-                                  statusText: _qrStatusText,
-                                  isExpired: _qrExpired,
-                                  onRefresh: _loadQrCode,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            // 桌面无边框窗口：登录页不在 DesktopShell 内（未登录时整体
-            // 替换 home），没有标题栏就既拖不动也没有最小化/关闭按钮。
-            // 顶部叠加窗口控制浮层（拖拽条 + 右上角三键）。
-            // 必须是 Stack 最后一个 child：靠后的 child 优先参与命中
-            // 测试，上面的 SingleChildScrollView 默认 opaque 命中，
-            // 连顶部空白 padding 区的点击也整块吞掉，浮层不在最上层
-            // 就点不着也拖不动。
-            if (isDesktopFormFactor)
-              const DesktopWindowControlsOverlay(),
-          ],
+            );
+          },
         ),
       ),
+    );
+  }
+
+  /// 表单区：已保存账号 → 登录方式分段选择 → 对应表单。
+  Widget _buildLoginForm(BuildContext context, ColorScheme scheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.isAddAccount)
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
+              tooltip: '关闭',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ),
+        if (!widget.isAddAccount) SavedAccountsQuickLogin(auth: widget.auth),
+        const SizedBox(height: 20),
+        SegmentedButton<int>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: 0,
+              icon: Icon(Icons.sms_outlined),
+              label: Text('手机号登录'),
+            ),
+            ButtonSegment(
+              value: 1,
+              icon: Icon(Icons.qr_code_2),
+              label: Text('扫码登录'),
+            ),
+          ],
+          selected: {_tabIndex},
+          onSelectionChanged: (values) {
+            final i = values.first;
+            setState(() => _tabIndex = i);
+            if (i == 1) {
+              _loadQrCode();
+            } else {
+              _qrPollTimer?.cancel();
+              _qrRotateTimer?.cancel();
+            }
+          },
+        ),
+        const SizedBox(height: 20),
+        // 表单区放进 M3「outlined card」风格的容器（surfaceContainerLow）。
+        Card(
+          color: scheme.surfaceContainerLow,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+            side: BorderSide.none,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: _tabIndex == 0
+                  ? _LoginForm(
+                      key: const ValueKey('sms'),
+                      auth: widget.auth,
+                      codeController: _codeController,
+                      codeFocus: _codeFocus,
+                      codeSeconds: _codeSeconds,
+                      errorText: _localError ?? widget.auth.errorMessage,
+                      mobileController: _mobileController,
+                      mobileFocus: _mobileFocus,
+                      onLogin: _login,
+                      onSendCode: _sendCode,
+                    )
+                  : _QrLoginForm(
+                      key: const ValueKey('qr'),
+                      qrCode: _qrCode,
+                      isLoading: _qrLoading,
+                      statusText: _qrStatusText,
+                      isExpired: _qrExpired,
+                      onRefresh: _loadQrCode,
+                    ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -621,6 +622,7 @@ class _LoginHeader extends StatelessWidget {
 
 class _LoginForm extends StatelessWidget {
   const _LoginForm({
+    super.key,
     required this.auth,
     required this.codeController,
     required this.codeFocus,
@@ -1087,82 +1089,9 @@ class _PrimaryLoginButton extends StatelessWidget {
   }
 }
 
-class _LoginTabBar extends StatelessWidget {
-  const _LoginTabBar({required this.selectedIndex, required this.onChanged});
-
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: .68),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => onChanged(0),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: selectedIndex == 0
-                      ? colorScheme.surface
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '手机号登录',
-                  style: TextStyle(
-                    color: selectedIndex == 0
-                        ? colorScheme.onSurface
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => onChanged(1),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: selectedIndex == 1
-                      ? colorScheme.surface
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '扫码登录',
-                  style: TextStyle(
-                    color: selectedIndex == 1
-                        ? colorScheme.onSurface
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _QrLoginForm extends StatelessWidget {
   const _QrLoginForm({
+    super.key,
     required this.qrCode,
     required this.isLoading,
     required this.statusText,
@@ -1449,96 +1378,5 @@ Future<bool> _isInvertedQrImage(Uint8List bytes) async {
     }
   } finally {
     codec.dispose();
-  }
-}
-
-class _LoginBackgroundPainter extends CustomPainter {
-  const _LoginBackgroundPainter({
-    required this.primary,
-    required this.secondary,
-    required this.outline,
-    required this.isDark,
-  });
-
-  final Color primary;
-  final Color secondary;
-  final Color outline;
-  final bool isDark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final linePaint = Paint()
-      ..color = outline.withValues(alpha: isDark ? .28 : .58)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-
-    for (var i = 0; i < 5; i++) {
-      final y = size.height * (.12 + i * .05);
-      final path = Path()
-        ..moveTo(-20, y)
-        ..cubicTo(
-          size.width * .24,
-          y - 30,
-          size.width * .42,
-          y + 34,
-          size.width * .66,
-          y + 2,
-        )
-        ..cubicTo(
-          size.width * .82,
-          y - 20,
-          size.width * .98,
-          y + 18,
-          size.width + 30,
-          y - 4,
-        );
-      canvas.drawPath(path, linePaint);
-    }
-
-    final accentPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 8;
-
-    final center = Offset(size.width * .84, size.height * .21);
-    final radius = math.min(size.width, size.height) * .18;
-    accentPaint.color = primary.withValues(alpha: isDark ? .30 : .22);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      math.pi * .72,
-      math.pi * .64,
-      false,
-      accentPaint,
-    );
-    accentPaint.color = secondary.withValues(alpha: isDark ? .22 : .16);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius + 22),
-      math.pi * .88,
-      math.pi * .46,
-      false,
-      accentPaint,
-    );
-
-    final barPaint = Paint()
-      ..color = primary.withValues(alpha: isDark ? .18 : .14)
-      ..style = PaintingStyle.fill;
-    final baseY = size.height * .78;
-    for (var i = 0; i < 18; i++) {
-      final x = size.width * .06 + i * 18;
-      final h = 18 + (math.sin(i * .8) + 1) * 22;
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(x, baseY - h, 6, h),
-        const Radius.circular(999),
-      );
-      canvas.drawRRect(rect, barPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _LoginBackgroundPainter oldDelegate) {
-    return oldDelegate.primary != primary ||
-        oldDelegate.secondary != secondary ||
-        oldDelegate.outline != outline ||
-        oldDelegate.isDark != isDark;
   }
 }
