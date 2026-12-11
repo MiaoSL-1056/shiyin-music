@@ -11,10 +11,10 @@ import '../../controllers/local_music_controller.dart';
 import '../../models/startup_page.dart';
 import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
-import '../widgets/lazy_indexed_stack.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/car_left_player_panel.dart';
 import '../m3/m3_navigation.dart';
+import '../widgets/lazy_indexed_stack.dart';
 import '../m3/window_class.dart';
 import '../desktop/desktop_shell.dart';
 import '../keyboard_focus_guard.dart';
@@ -65,6 +65,8 @@ class _AppShellState extends State<AppShell> {
   late int _lastHomeTab; // 最近浏览的首页子 tab（1=推荐, 2=排行榜, 3=电台）
   final _navigatorKey = GlobalKey<NavigatorState>();
   DateTime? _lastDoubleTapExecutedTime;
+  /// 导航目的地「重复点选」的计时窗口（单击不动作，双击回顶刷新）。
+  DateTime? _lastDestTapTime;
 
   @override
   void initState() {
@@ -297,7 +299,7 @@ class _AppShellState extends State<AppShell> {
       localMusic: widget.localMusic,
       // 在「我的」页保持最后的首页子 tab，防止 HomePage 收到
       // sectionIndex 变化后动画回首页、经 onPageChanged 把用户弹回。
-      sectionIndex: _index > 0 ? _index - 1 : _lastHomeTab - 1,
+      sectionIndex: _index == 0 ? 0 : _index,
       onTabSwitch: (index) {
         setState(() {
           _index = index;
@@ -334,10 +336,15 @@ class _AppShellState extends State<AppShell> {
     }
 
     final navIndex = _navIndexFromShellIndex(_index);
+    // 页面常驻（IndexedStack）：切换只改可见性，滚到哪、选到哪个子分区
+    // 都保留；HomePage 不会因切走再切回而重建。
     final body = Stack(
       children: [
         Positioned.fill(
-          child: contentFor(navIndex),
+          child: IndexedStack(
+            index: _index == 0 ? 1 : 0,
+            children: [homePage, libraryPage],
+          ),
         ),
         // compact 形态下的迷你播放器（M3 底部卡片式，浮在导航栏之上）。
         Positioned(
@@ -360,11 +367,31 @@ class _AppShellState extends State<AppShell> {
         onDestinationSelected: (i) {
           final shellIndex = _shellIndexFromNavIndex(i);
           if (shellIndex == _index) {
-            // 重复点当前目的地 = 回到顶部（M3 惯例）。
-            _handleHomeDoubleTap();
+            // 点当前目的地：单击不动作，350ms 内连点两次才回顶 + 刷新
+            // （与旧底栏「首页」同款双击语义；不注册 InkWell.onDoubleTap，
+            // 否则 Flutter 会为消歧把每次单击推迟约 300ms 才派发）。
+            final now = appShellNow();
+            final last = _lastDestTapTime;
+            if (last != null &&
+                now.difference(last) < const Duration(milliseconds: 350)) {
+              _lastDestTapTime = null;
+              _handleHomeDoubleTap();
+              return;
+            }
+            _lastDestTapTime = now;
             return;
           }
+          // 从其它目的地切回来：旧底栏语义是「单击回首页即刷新」
+          // （「我的」页点「首页」会回首页重取推荐流），这里保持同一行为。
+          _lastDestTapTime = null;
           _setShellIndex(shellIndex);
+          if (shellIndex == 1) {
+            // 回到首页分区：回顶并刷新（旧底栏「首页」单击即刷新的语义）。
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final refresh = _homeKey.currentState?.scrollToTopAndRefresh();
+              if (refresh != null) unawaited(refresh);
+            });
+          }
         },
         onSearch: () => Navigator.of(context).push(
           MaterialPageRoute(

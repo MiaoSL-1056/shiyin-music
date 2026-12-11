@@ -54,28 +54,17 @@ class M3HomeScaffold extends StatelessWidget {
               onSettings: onSettings,
               trailing: trailing,
             ),
-            // M3 分区切换：SegmentedButton（视图切换的标准语义）。
-            Padding(
-              padding: EdgeInsets.fromLTRB(expanded ? 24 : 16, 0, expanded ? 24 : 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final (i, item) in _sections.indexed)
-                        ButtonSegment<int>(
-                          value: i,
-                          icon: Icon(item.$2, size: 18),
-                          label: Text(item.$1),
-                        ),
-                    ],
-                    selected: {sectionIndex},
-                    onSelectionChanged: (values) => onSectionSelected(values.first),
-                  ),
-                ),
-              ),
+            // M3 一级/二级页签（primary tabs）：横向排列、选中项带
+            // secondaryContainer 胶囊指示器。
+            //
+            // 不用 SegmentedButton：它的「单选且不允许清空」规则会把
+            // 「再次点选当前页签」吞掉（`_handleOnPressed` 里 validChange 为
+            // false 时不回调），而本项目有「点当前分区 = 回顶并刷新」的
+            // 既有交互，必须每次点按都拿到回调。
+            _SectionTabs(
+              sections: _sections,
+              selectedIndex: sectionIndex,
+              onSelected: onSectionSelected,
             ),
             Expanded(
               child: Center(
@@ -87,6 +76,79 @@ class M3HomeScaffold extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// M3 primary tabs：胶囊指示器 + 文字/图标，点按「当前项」也回调。
+class _SectionTabs extends StatelessWidget {
+  const _SectionTabs({
+    required this.sections,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final List<(String, IconData)> sections;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final expanded = MediaQuery.sizeOf(context).width >= 840;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: expanded ? 24 : 16),
+      child: Row(
+        children: [
+          for (final (i, item) in sections.indexed)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => onSelected(i),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: i == selectedIndex
+                          ? scheme.secondaryContainer
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          item.$2,
+                          size: 18,
+                          color: i == selectedIndex
+                              ? scheme.onSecondaryContainer
+                              : scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          item.$1,
+                          key: ValueKey('section_tab_$i'),
+                          style: textTheme.labelLarge?.copyWith(
+                            color: i == selectedIndex
+                                ? scheme.onSecondaryContainer
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

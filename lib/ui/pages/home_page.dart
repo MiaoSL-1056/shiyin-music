@@ -18,6 +18,7 @@ import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
 import '../adaptive_layout.dart';
 import '../m3/m3_home_scaffold.dart';
+import '../m3/m3_section_header.dart';
 import 'search_page.dart';
 import '../form_factor.dart';
 import '../widgets/app_update_widgets.dart';
@@ -206,7 +207,10 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
   @override
   void initState() {
     super.initState();
-    _sectionIndex = widget.sectionIndex;
+    // widget.sectionIndex 是 shellIndex（0=我的，1/2/3=分区+1），
+    // 本页内部一律用 0 起的 _sectionIndex。
+    _sectionIndex = _effectiveSection;
+    _selectedSection = _sectionIndex;
     // 身份快照必须早于任何 await：基类 initState 会立刻按 [cacheKey] 读缓存，
     // 而 cacheKey 依赖当前账号，快照只用于「之后的变化检测」。
     _accountUid = widget.auth.currentUserId;
@@ -227,6 +231,27 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
     }
   }
 
+  /// shellIndex（0=我的，1=推荐，2=排行榜，3=电台）→ 本页分区（0=推荐…）。
+  ///
+  /// 「我的」为 0 时沿用 [HomePage.sectionIndex]：从其它分区切到「我的」
+  /// 再回来，必须回到离开前的分区，而不是被重置成推荐。
+  int get _effectiveSection {
+    final shell = widget.sectionIndex;
+    if (shell == 0) return _selectedSection;
+    return (shell - 1).clamp(0, 2);
+  }
+
+  /// 当前分区（退出首页壳层时保留，供返回时恢复）。
+  int _selectedSection = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.sectionIndex != 0) {
+      _selectedSection = (widget.sectionIndex - 1).clamp(0, 2);
+    }
+  }
+
   @override
   void didUpdateWidget(HomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -239,12 +264,12 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
           _headerShrink.value.clamp(0.0, _headerCollapseRange),
         );
       }
-      _sectionIndex = widget.sectionIndex;
+      _sectionIndex = _effectiveSection;
       if (_pageController.hasClients &&
-          _pageController.page?.round() != widget.sectionIndex) {
-        _switchTarget = widget.sectionIndex;
+          _pageController.page?.round() != _sectionIndex) {
+        _switchTarget = _sectionIndex;
         _pageController.animateToPage(
-          widget.sectionIndex,
+          _sectionIndex,
           duration: const Duration(milliseconds: 280),
           curve: Curves.easeOutCubic,
         );
@@ -759,6 +784,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
       );
     }
     setState(() => _sectionIndex = value);
+    _selectedSection = value;
     widget.onTabSwitch?.call(value + 1);
     if (animatePage && _pageController.hasClients) {
       // 真正起飞才挂飞行标记（车机 animatePage=false 不走 PageView，
@@ -2222,8 +2248,8 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
         // 桌面/车机无下拉手势：桌面走页头刷新按钮，车机走顶栏点中当前 tab，
         // 反馈都用顶部均衡器动画。
         return M3HomeScaffold(
-          title: _m3SectionTitle(_sectionIndex),
-          sectionIndex: _sectionIndex,
+          title: _m3SectionTitle(_effectiveSection),
+          sectionIndex: _effectiveSection,
           onSectionSelected: (i) => _handleSectionTap(i, animatePage: true),
           onSearch: _openSearch,
           onSettings: _openSettings,
@@ -4269,46 +4295,14 @@ class _RadioSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Row(
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: colorScheme.primary.withValues(alpha: isDark ? .18 : .12),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, size: 18, color: colorScheme.primary),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.3,
-                ),
-          ),
-        ),
-        if (trailingText != null)
-          Text(
-            trailingText!,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-          ),
-      ],
+    // M3 统一分组标题（见 m3/m3_section_header.dart），不再各处手写字号。
+    return M3SectionHeader(
+      title: title,
+      icon: icon,
+      trailingText: trailingText,
     );
   }
 }
-
 class _RadioHeroCard extends StatelessWidget {
   const _RadioHeroCard({
     required this.station,

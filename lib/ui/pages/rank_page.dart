@@ -11,6 +11,7 @@ import '../../models/music_models.dart';
 import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
 import '../adaptive_layout.dart';
+import '../m3/m3_section_header.dart';
 import '../form_factor.dart';
 import '../widgets/app_feedback.dart' show friendlyServiceErrorMessage;
 import '../widgets/artwork.dart';
@@ -286,36 +287,10 @@ class RankPageState extends SwrSectionState<RankPage, List<RankCategory>>
               auth: widget.auth,
               fallback: _cachedNewSongs ?? const <Song>[],
             ),
-            // 榜单标题：与电台 _RadioSectionTitle 视觉与间距完全对齐
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
-              child: Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(
-                          alpha: Theme.of(context).brightness == Brightness.dark ? .18 : .12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(Icons.leaderboard_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '排行榜',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.3,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
+            // 榜单标题：M3 统一分组标题（与首页电台分组同源组件）。
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
+              child: M3SectionHeader(title: '排行榜', icon: Icons.leaderboard),
             ),
             // 与电台标题下 SizedBox(height: 12) 完全对齐。
             const SizedBox(height: 12),
