@@ -19,6 +19,7 @@ import '../widgets/car_left_player_panel.dart';
 import '../adaptive_layout.dart';
 import '../desktop/desktop_shell.dart';
 import '../design_tokens.dart';
+import '../expressive.dart';
 import '../keyboard_focus_guard.dart';
 import '../keyboard_shortcuts.dart';
 import '../form_factor.dart';
@@ -617,44 +618,50 @@ class _FloatingBottomBarState extends State<_FloatingBottomBar> {
       alignment: Alignment.bottomCenter,
       child: Padding(
         padding: EdgeInsets.fromLTRB(24, 0, 24, bottomInset > 0 ? bottomInset : 12),
-        child: Container(
-          height: 62,
-          constraints: const BoxConstraints(maxWidth: 380),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E2433) : Colors.white,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: .12)
-                  : colorScheme.outlineVariant.withValues(alpha: .5),
-              width: 1,
+        // Material 3 Expressive 导航条：容器用「方形调色板」超椭圆
+        // （surfaceContainer，比旧版纯白/深蓝灰更贴合色板且深浅一致），
+        // 选中项在容器内换成 primaryContainer 的 28 档胶囊。
+        child: Material(
+          type: MaterialType.transparency,
+          child: Container(
+            height: 64,
+            constraints: const BoxConstraints(maxWidth: 380),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(AppRadius.expressiveXl),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: .6),
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: colorScheme.shadow.withValues(alpha: isDark ? .30 : .10),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? .28 : .12),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              _BottomNavItem(
-                icon: Icons.home_outlined,
-                activeIcon: Icons.home_rounded,
-                label: '首页',
-                selected: widget.currentIndex == 0,
-                onTap: _handleHomeTap,
-              ),
-              _CenterDisc(player: widget.player, auth: widget.auth),
-              _BottomNavItem(
-                icon: Icons.person_outline_rounded,
-                activeIcon: Icons.person_rounded,
-                label: '我的',
-                selected: widget.currentIndex == 1,
-                onTap: _handleLibraryTap,
-              ),
-            ],
+            clipBehavior: Clip.antiAlias,
+            child: Row(
+              children: [
+                _BottomNavItem(
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
+                  label: '首页',
+                  selected: widget.currentIndex == 0,
+                  onTap: _handleHomeTap,
+                ),
+                _CenterDisc(player: widget.player, auth: widget.auth),
+                _BottomNavItem(
+                  icon: Icons.person_outline_rounded,
+                  activeIcon: Icons.person_rounded,
+                  label: '我的',
+                  selected: widget.currentIndex == 1,
+                  onTap: _handleLibraryTap,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -680,30 +687,51 @@ class _BottomNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    // Expressive 导航选中态：图标 + 文字整体包进 primaryContainer 胶囊，
+    // 未选中只露图标与文字（不保留旧版「图标变主色 + 字号加粗」的弱态）。
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        splashColor: colorScheme.primary.withValues(alpha: .10),
-        highlightColor: Colors.transparent,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              selected ? activeIcon : icon,
-              size: 24,
-              color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.expressiveXs),
+          splashColor: colorScheme.primary.withValues(alpha: .10),
+          highlightColor: Colors.transparent,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: selected
+                  ? colorScheme.primaryContainer
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.expressiveXs),
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
-              ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  selected ? activeIcon : icon,
+                  size: 24,
+                  color: selected
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected
+                        ? ExpressiveTheme.emphasizedWeight
+                        : FontWeight.w600,
+                    color: selected
+                        ? colorScheme.onPrimaryContainer
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

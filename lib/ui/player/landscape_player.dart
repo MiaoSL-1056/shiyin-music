@@ -10,8 +10,9 @@ import '../../controllers/player_controller.dart';
 import '../../controllers/player_logic.dart';
 import '../../models/music_models.dart';
 import '../../services/lyric_converter.dart';
-import '../form_factor.dart';
+import '../design_tokens.dart';
 import '../desktop/desktop_player_bar.dart' hide formatDuration;
+import '../form_factor.dart';
 import '../pages/desktop_lyrics_settings_page.dart';
 import '../pages/song_detail_page.dart';
 import '../widgets/artwork.dart';
@@ -499,7 +500,14 @@ class LandscapeHeaderButton extends StatelessWidget {
         color: isDesktopFormFactor
             ? Colors.transparent
             : Colors.white.withValues(alpha: .12),
-        shape: const CircleBorder(),
+        // Material 3 Expressive：沉浸式横屏播放页头部按钮由圆形改为
+        // 超椭圆（方形调色板），保留半透明底与白色前景，保证在封面
+        // 背景上的可读性不变。
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppRadius.expressiveMd),
+          ),
+        ),
         clipBehavior: Clip.antiAlias,
         child: SizedBox.square(
           dimension: size,

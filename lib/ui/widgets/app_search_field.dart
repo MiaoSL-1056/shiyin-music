@@ -162,9 +162,10 @@ class _AppSearchFieldState extends State<AppSearchField> {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bg = isDark
-        ? Colors.white.withValues(alpha: 0.07)
-        : const Color(0xFFF3F4F6);
+    // Material 3 Expressive 搜索框：改用色板里的「高位表面」（surfaceContainerHigh）
+    // 实底取代写死的灰白/半透明白，主题换种子色时搜索框随之着色；
+    // 聚焦态用主色 2px 描边（Expressive 的聚焦环），不再用 1.3px 细边。
+    final bg = colorScheme.surfaceContainerHigh;
     final iconColor =
         colorScheme.onSurfaceVariant.withValues(alpha: isDark ? 0.65 : 0.5);
     final hintColor =
@@ -225,11 +226,8 @@ class _AppSearchFieldState extends State<AppSearchField> {
         color: bg,
         borderRadius: borderRadius,
         border: _focused
-            ? Border.all(
-                color: colorScheme.primary.withValues(alpha: 0.65),
-                width: 1.3,
-              )
-            : Border.all(color: Colors.transparent, width: 1),
+            ? Border.all(color: colorScheme.primary, width: 2)
+            : Border.all(color: Colors.transparent, width: 2),
       ),
       child: Row(
         children: [

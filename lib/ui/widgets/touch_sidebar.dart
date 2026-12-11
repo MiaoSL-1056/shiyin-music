@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../controllers/auth_controller.dart';
 import '../../controllers/player_controller.dart';
+import '../design_tokens.dart';
 import '../form_factor.dart';
 import '../player/player_route.dart';
 import 'artwork.dart';
@@ -65,21 +66,13 @@ class TouchSidebar extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: onSearchTap,
               child: Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                // Expressive 搜索入口：实底「低位表面」胶囊，去掉旧版的
+                // 半透明描边感，与底部导航条的容器件同一体量。
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? colorScheme.surfaceContainerHighest
-                      : colorScheme.surfaceContainerHighest.withValues(
-                          alpha: .54,
-                        ),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: isDark
-                        ? colorScheme.outlineVariant.withValues(alpha: .85)
-                        : colorScheme.outlineVariant.withValues(alpha: .45),
-                    width: 1,
-                  ),
+                  color: colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Row(
                   children: [
@@ -145,7 +138,7 @@ class _TouchSidebarTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foreground = selected
-        ? colorScheme.primary
+        ? colorScheme.onPrimaryContainer
         : colorScheme.onSurfaceVariant;
     return Semantics(
       button: true,
@@ -154,17 +147,20 @@ class _TouchSidebarTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         excludeFromSemantics: true,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.expressiveXs),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          height: 44,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          height: 48,
           margin: const EdgeInsets.symmetric(vertical: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          // Expressive 选中药丸：primaryContainer 实底 + 语义前景色，
+          // 未选中保持透明（不画灰底，减少侧栏噪声）。
           decoration: BoxDecoration(
             color: selected
-                ? colorScheme.primary.withValues(alpha: .12)
+                ? colorScheme.primaryContainer
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.expressiveXs),
           ),
           child: Row(
             children: [
@@ -183,6 +179,7 @@ class _TouchSidebarTile extends StatelessWidget {
                     fontSize: 14,
                     fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     color: foreground,
+                    letterSpacing: selected ? .1 : 0,
                   ),
                 ),
               ),
@@ -227,8 +224,8 @@ class SidebarMiniPlayer extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(14),
+                color: colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(AppRadius.expressiveLg),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
