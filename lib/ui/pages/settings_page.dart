@@ -75,6 +75,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final scheme = colorScheme;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
@@ -86,6 +87,15 @@ class SettingsPage extends StatelessWidget {
             ? Brightness.dark
             : Brightness.light,
       ),
+      // —— Material 3 设置页骨架 ——
+      // 旧实现：AppBar + ListView + 自绘 SectionHeader（主色粗体小标题）
+      // + 一堆圆角卡片。
+      // 新实现用 M3 的 setting 语义：
+      // · 顶部 AppBar（small）只放标题与返回；
+      // · 内容限宽 800（M3 表单/设置推荐的 expanded 内容宽度），顺序仍是
+      //   账号 → 播放 → 存储 → 外观 → 关于；
+      // · 分区标题由 M3 `labelLarge` + secondary 色承担，不再用主色加粗
+      //   制造「主色滥用」。
       child: Scaffold(
         appBar: AppBar(title: const Text('设置')),
         body: AnimatedBuilder(
@@ -97,9 +107,12 @@ class SettingsPage extends StatelessWidget {
             auth.vipClaim,
           ]),
           builder: (context, _) {
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 120),
-              children: [
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                  children: [
                 // 账号
                 AccountSettingsSection(
                   api: api,
@@ -152,6 +165,8 @@ class SettingsPage extends StatelessWidget {
                 // 关于与诊断
                 AboutSettingsSection(api: api),
               ],
+                ),
+              ),
             );
           },
         ),

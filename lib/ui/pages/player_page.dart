@@ -10,6 +10,8 @@ import '../../controllers/player_controller.dart';
 import '../../controllers/theme_controller.dart';
 import '../../models/music_models.dart';
 import '../desktop/desktop_window_controls.dart';
+import '../m3/m3_tokens.dart';
+import 'm3_player_bar.dart';
 import '../form_factor.dart';
 import '../player/immersive_car_player.dart';
 import '../player/landscape_player.dart';
@@ -317,6 +319,7 @@ class _PlayerBodyState extends State<_PlayerBody>
       );
     }
     final landscape = size.width > size.height;
+    final scheme = Theme.of(context).colorScheme;
     _syncSystemUi(landscape);
     // PC 桌面端（宽屏）与开启车机模式的横屏场景，均采用大屏布局：
     // - PC：双拼分栏（左侧封面/操作，右侧全高度歌词面板）+ 底部常驻播放栏；
@@ -348,26 +351,29 @@ class _PlayerBodyState extends State<_PlayerBody>
             offset: Offset(0, _dragDistance),
             child: ClipRRect(
               key: const Key('player_body_dismiss_clip'),
+              // M3：拖动关闭时页面收成大圆角「相机取景框」形态
+              // （shape scale 的 xl 档），松手回弹。
               borderRadius: BorderRadius.vertical(
-                top: Radius.circular(_dragDistance > 0 ? 12.0 : 0.0),
+                top: Radius.circular(_dragDistance > 0 ? 28.0 : 0.0),
               ),
               child: Scaffold(
-                backgroundColor: Colors.black,
+                backgroundColor: scheme.surface,
+                // —— M3 播放页骨架 ——
+                // 旧实现：纯黑底 + 自绘 TopBar（下滑手势条 + 封面/歌词页签）
+                // + 手写圆角拖拽。
+                // 新实现按 M3「全屏播放详情」的 three-pane 语义重建：
+                // · 顶部：小型 AppBar（关闭 + 更多），下滑关闭手势保留；
+                // · 中部：封面 / 歌词两页，切换用 M3 的页签语义
+                //   （SegmentedButton 置底，吸附在 safe area 上）；
+                // · 底部：M3 播放控制栏（进度条 + 五个动作位）。
                 body: Stack(
                   children: [
                     ArtworkBackground(
                       song: widget.song,
                       playing: widget.player.isPlaying,
-                      // 与 _lyricPageVisible 互补：划到歌词页后封面页仍被
-                      // PageView（allowImplicitScrolling）缓存在树上，不门控
-                      // 的话整屏旋转 + sigma24 模糊会继续按刷新率空转。
                       pageVisible: _page == 0 || _pageScrolling,
                     ),
                     SafeArea(
-                      // 横屏时同样需要处理顶部状态栏和底部系统导航栏（如车机空调控制栏）的遮挡。
-                      // 竖屏已由外层 Scaffold 处理，这里对所有方向统一保留 SafeArea。
-                      // 桌面端再给顶部的窗口控制浮层（40px 拖拽条）让位，
-                      // 避免 TopBar 按钮被浮层压在下面。
                       child: Padding(
                         padding: EdgeInsets.only(
                           top: isDesktopFormFactor ? 40 : 0,
@@ -375,21 +381,10 @@ class _PlayerBodyState extends State<_PlayerBody>
                         child: Column(
                           children: [
                             if (!useSplitLayout)
-                              TopBar(
-                                player: widget.player,
-                                auth: widget.auth,
+                              M3PlayerTopBar(
                                 song: widget.song,
                                 onClose: widget.onClose,
-                                onArtistTap: _openArtist,
-                                currentPage: _page,
-                                onPageSelected: (index) =>
-                                    _pageController.animateToPage(
-                                      index,
-                                      duration: const Duration(
-                                        milliseconds: 250,
-                                      ),
-                                      curve: Curves.easeInOut,
-                                    ),
+                                onMore: () => _showMoreSheet(context),
                                 onVerticalDragDown: _onVerticalDragDown,
                                 onVerticalDragStart: _onVerticalDragStart,
                                 onVerticalDragUpdate: _onVerticalDragUpdate,
@@ -418,78 +413,80 @@ class _PlayerBodyState extends State<_PlayerBody>
                                     )
                                   : HorizontalWheelPageScroll(
                                       controller: _pageController,
-                                      child:
-                                          NotificationListener<
-                                            ScrollNotification
-                                          >(
-                                            onNotification:
-                                                _handlePageScrollNotification,
-                                            child: PageView(
-                                              controller: _pageController,
-                                              allowImplicitScrolling: true,
-                                              onPageChanged: (value) =>
-                                                  _setPageState(page: value),
-                                              children: [
-                                                PosterPlayerPage(
-                                                  key: const PageStorageKey(
-                                                    'poster-player-page',
-                                                  ),
-                                                  player: widget.player,
-                                                  song: widget.song,
-                                                  onQueue: widget.onQueue,
-                                                  auth: widget.auth,
-                                                  onArtistTap: _openArtist,
-                                                  // 海报页被 keep-alive 缓存，划走后需
-                                                  // 停掉歌词预览 ticker（与 _lyricPageVisible
-                                                  // 互补）。
-                                                  isPageVisible:
-                                                      _page == 0 ||
-                                                      _pageScrolling,
-                                                  onCoverTap: () =>
-                                                      _showMoreSheet(context),
-                                                  onVerticalDragDown:
-                                                      _onVerticalDragDown,
-                                                  onVerticalDragStart:
-                                                      _onVerticalDragStart,
-                                                  onVerticalDragUpdate:
-                                                      _onVerticalDragUpdate,
-                                                  onVerticalDragEnd:
-                                                      _onVerticalDragEnd,
-                                                  onVerticalDragCancel:
-                                                      _onVerticalDragCancel,
-                                                  onLyricTap: () {
-                                                    if (_pageController
-                                                        .hasClients) {
-                                                      _pageController
-                                                          .animateToPage(
-                                                            1,
-                                                            duration:
-                                                                const Duration(
-                                                                  milliseconds:
-                                                                      250,
-                                                                ),
-                                                            curve: Curves
-                                                                .easeInOut,
-                                                          );
-                                                    }
-                                                  },
-                                                ),
-                                                LyricPlayerPage(
-                                                  key: const PageStorageKey(
-                                                    'lyric-player-page',
-                                                  ),
-                                                  player: widget.player,
-                                                  song: widget.song,
-                                                  isPageVisible:
-                                                      _lyricPageVisible,
-                                                  auth: widget.auth,
-                                                  onArtistTap: _openArtist,
-                                                ),
-                                              ],
+                                      child: NotificationListener<ScrollNotification>(
+                                        onNotification: _handlePageScrollNotification,
+                                        child: PageView(
+                                          controller: _pageController,
+                                          allowImplicitScrolling: true,
+                                          onPageChanged: (value) =>
+                                              _setPageState(page: value),
+                                          children: [
+                                            PosterPlayerPage(
+                                              key: const PageStorageKey('poster-player-page'),
+                                              player: widget.player,
+                                              song: widget.song,
+                                              onQueue: widget.onQueue,
+                                              auth: widget.auth,
+                                              onArtistTap: _openArtist,
+                                              isPageVisible: _page == 0 || _pageScrolling,
+                                              onCoverTap: () => _showMoreSheet(context),
+                                              onVerticalDragDown: _onVerticalDragDown,
+                                              onVerticalDragStart: _onVerticalDragStart,
+                                              onVerticalDragUpdate: _onVerticalDragUpdate,
+                                              onVerticalDragEnd: _onVerticalDragEnd,
+                                              onVerticalDragCancel: _onVerticalDragCancel,
+                                              onLyricTap: () {
+                                                if (_pageController.hasClients) {
+                                                  _pageController.animateToPage(
+                                                    1,
+                                                    duration: M3Motion.medium2,
+                                                    curve: M3Motion.emphasized,
+                                                  );
+                                                }
+                                              },
                                             ),
-                                          ),
+                                            LyricPlayerPage(
+                                              key: const PageStorageKey('lyric-player-page'),
+                                              player: widget.player,
+                                              song: widget.song,
+                                              isPageVisible: _lyricPageVisible,
+                                              auth: widget.auth,
+                                              onArtistTap: _openArtist,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                             ),
+                            // 底部页签：封面 / 歌词（M3 SegmentedButton）
+                            if (!useSplitLayout)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+                                child: SegmentedButton<int>(
+                                  showSelectedIcon: false,
+                                  segments: const [
+                                    ButtonSegment(value: 0, icon: Icon(Icons.image_outlined), label: Text('封面')),
+                                    ButtonSegment(value: 1, icon: Icon(Icons.lyrics_outlined), label: Text('歌词')),
+                                  ],
+                                  selected: {_page},
+                                  onSelectionChanged: (values) {
+                                    if (_pageController.hasClients) {
+                                      _pageController.animateToPage(
+                                        values.first,
+                                        duration: M3Motion.medium2,
+                                        curve: M3Motion.emphasized,
+                                      );
+                                    }
+                                  },
+                                  style: ButtonStyle(
+                                    backgroundColor: WidgetStateProperty.resolveWith(
+                                      (states) => states.contains(WidgetState.selected)
+                                          ? scheme.secondaryContainer
+                                          : scheme.surfaceContainerHigh.withValues(alpha: .72),
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),

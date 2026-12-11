@@ -24,11 +24,10 @@ class SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          color: Theme.of(context).colorScheme.primary,
-          fontWeight: isDesktopFormFactor ? FontWeight.w600 : FontWeight.w900,
-          fontSize: 15,
-          letterSpacing: 0.2,
+        // M3 设置分区标题：`labelLarge` 档 + secondary 色（不再是主色 w900
+        // 的「主色滥用」写法；字号与字重也回归 type scale）。
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: Theme.of(context).colorScheme.secondary,
         ),
       ),
     );

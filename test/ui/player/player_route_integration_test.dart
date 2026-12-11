@@ -9,6 +9,7 @@ import 'package:shiyin_music/models/music_models.dart';
 import 'package:shiyin_music/services/music_api.dart';
 import 'package:shiyin_music/ui/form_factor.dart';
 import 'package:shiyin_music/ui/pages/app_shell.dart';
+import 'package:shiyin_music/ui/pages/m3_player_bar.dart';
 import 'package:shiyin_music/ui/pages/player_page.dart';
 import 'package:shiyin_music/ui/player/player_route.dart';
 import 'package:shiyin_music/ui/player/player_top_bar.dart';
