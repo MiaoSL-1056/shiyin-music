@@ -160,7 +160,12 @@ class _RailLayout extends StatelessWidget {
                   ? const SizedBox.shrink()
                   : IconButton.filledTonal(
                       tooltip: kM3SearchDestination.label,
-                      onPressed: onSearch,
+                      // 点后立即失焦：避免关闭搜索页返回后导航按钮仍带
+                      // 焦点高亮（M3 焦点环只在键盘路径出现，这里是兜底）。
+                      onPressed: () {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        onSearch();
+                      },
                       icon: const Icon(Icons.search),
                     ),
             ),
@@ -233,7 +238,10 @@ class _DrawerLayout extends StatelessWidget {
                   hintText: '搜索歌曲、歌手、专辑',
                   leading: const Icon(Icons.search),
                   elevation: const WidgetStatePropertyAll<double>(0),
-                  onTap: onSearch,
+                  onTap: () {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    onSearch();
+                  },
                   onSubmitted: (_) => onSearch(),
                 ),
               ),

@@ -29,6 +29,15 @@ import '../../core/pinyin_utils.dart';
 /// 歌单排序模式。
 enum _PlaylistSortMode { defaultOrder, byName, bySongCount, byCreatedTime }
 
+/// 本页的两个落点（曲库 / 我的 共用同一页面）。
+enum LibraryFocus {
+  /// 账号与快捷入口（「我的」目的地）。
+  overview,
+
+  /// 歌单分组（「曲库」目的地）。
+  playlists,
+}
+
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
     super.key,
@@ -38,6 +47,7 @@ class LibraryPage extends StatefulWidget {
     required this.downloads,
     required this.theme,
     required this.localMusic,
+    this.initialFocus = LibraryFocus.overview,
   });
 
   final MusicApi api;
@@ -46,6 +56,9 @@ class LibraryPage extends StatefulWidget {
   final DownloadController downloads;
   final ThemeController theme;
   final LocalMusicController localMusic;
+
+  /// 进入本页时的落点：曲库=歌单分组，我的=账号/入口网格。
+  final LibraryFocus initialFocus;
 
   @override
   State<LibraryPage> createState() => LibraryPageState();
@@ -80,6 +93,25 @@ class LibraryPageState extends State<LibraryPage> {
 
   /// 分组折叠状态的记忆（issue #43）：设备级持久化，冷启动读回上次状态。
   late final LibrarySectionController _sections;
+
+  /// 曲库 / 我的 两个一级目的地共用本页：进入时滚到对应落点。
+  final GlobalKey _quickGridKey = GlobalKey();
+  final GlobalKey _groupsKey = GlobalKey();
+
+  Future<void> applyFocus(LibraryFocus focus) async {
+    // 等首帧布局完成再滚，避免 getOffsetToReveal 在未布局时报错。
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final target = focus == LibraryFocus.playlists ? _groupsKey : _quickGridKey;
+    final ctx = target.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
 
   @override
   void initState() {
@@ -599,6 +631,7 @@ class LibraryPageState extends State<LibraryPage> {
                           // 3. M3 四大入口：2×2 的 filled card 网格
                           //（我喜欢 / 最近播放 / 本地音乐 / 已下载）。
                           SliverToBoxAdapter(
+                            key: _quickGridKey,
                             child: Padding(
                               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                               child: _LibraryQuickGrid(
@@ -644,11 +677,14 @@ class LibraryPageState extends State<LibraryPage> {
                           ),
                           const SliverToBoxAdapter(child: SizedBox(height: 8)),
                           // 4–7. 分区列表（创建 / 收藏 / 专辑 / 云盘）
-                          ..._buildSections(
-                            context,
-                            created: sortedCreated,
-                            collected: sortedCollected,
-                            albums: sortedAlbums,
+                          SliverMainAxisGroup(
+                            key: _groupsKey,
+                            slivers: _buildSections(
+                              context,
+                              created: sortedCreated,
+                              collected: sortedCollected,
+                              albums: sortedAlbums,
+                            ),
                           ),
                           // 导航栏留白
                           const SliverToBoxAdapter(child: SizedBox(height: 120)),

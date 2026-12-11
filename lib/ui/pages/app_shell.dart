@@ -68,12 +68,17 @@ class _AppShellState extends State<AppShell> {
   /// 导航目的地「重复点选」的计时窗口（单击不动作，双击回顶刷新）。
   DateTime? _lastDestTapTime;
 
+  /// 曲库 / 我的 共用 LibraryPage，记录当前落点。
+  LibraryFocus _libraryFocus = LibraryFocus.overview;
+
   @override
   void initState() {
     super.initState();
     _index = widget.startupPage.shellIndex;
     // 启动页是「我的」时没有首页子 tab 可记：回到首页默认落在推荐。
     _lastHomeTab = _index >= 1 && _index <= 3 ? _index : 1;
+    // 启动页是「我的」时落点在账号区（M3 的我的 = 账号 + 入口）。
+    _libraryFocus = LibraryFocus.overview;
   }
 
   /// 车机顶栏点中当前 tab：直接回到顶部并刷新（含均衡器动画，
@@ -324,15 +329,18 @@ class _AppShellState extends State<AppShell> {
     // 承载），「曲库」「我的」各自独立页面：所以导航索引 0..2 都映射到
     // HomePage，第 3 项是曲库页，第 4 项仍复用「我的」页（LibraryPage）
     // 并滚动到账号分节。
+    // 曲库与我的共用同一页（LibraryPage），通过落点区分：
+    // 曲库 → 直接滚到歌单分组；我的 → 账号与快捷入口。
+    // 注意 _index 只记录 shellIndex，「曲库」「我的」都映射到 0，
+    // 因此额外用 _libraryFocus 记住用户点的是哪一个。
     Widget contentFor(int navIndex) {
-      switch (navIndex) {
-        case 3:
-          return libraryPage;
-        case 4:
-          return libraryPage;
-        default:
-          return homePage;
+      if (navIndex == 3 || navIndex == 4) {
+        return KeyedSubtree(
+          key: ValueKey('library_${_libraryFocus.name}'),
+          child: libraryPage,
+        );
       }
+      return homePage;
     }
 
     final navIndex = _navIndexFromShellIndex(_index);
@@ -366,6 +374,20 @@ class _AppShellState extends State<AppShell> {
         selectedIndex: navIndex,
         onDestinationSelected: (i) {
           final shellIndex = _shellIndexFromNavIndex(i);
+          // 曲库（3）与我的（4）同页不同落点：先更新落点再切页，
+          // 让 HomePage/LibraryPage 在下一帧按新落点滚动。
+          final focus = i == 3 ? LibraryFocus.playlists : LibraryFocus.overview;
+          if (i >= 3 && shellIndex == _index && focus == _libraryFocus) {
+            // 已经在同一落点重复点选：回顶（M3「再次点选回到列表顶部」）。
+            _libraryKey.currentState?.applyFocus(focus);
+            return;
+          }
+          if (i >= 3 && focus != _libraryFocus) {
+            setState(() => _libraryFocus = focus);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _libraryKey.currentState?.applyFocus(focus);
+            });
+          }
           if (shellIndex == _index) {
             // 点当前目的地：单击不动作，350ms 内连点两次才回顶 + 刷新
             // （与旧底栏「首页」同款双击语义；不注册 InkWell.onDoubleTap，
