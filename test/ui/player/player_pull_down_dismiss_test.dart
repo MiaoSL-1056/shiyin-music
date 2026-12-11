@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiyin_music/controllers/auth_controller.dart';
+import 'package:shiyin_music/ui/pages/m3_player_bar.dart';
 import 'package:shiyin_music/controllers/player_controller.dart';
 import 'package:shiyin_music/controllers/theme_controller.dart';
 import 'package:shiyin_music/models/music_models.dart';
@@ -243,8 +244,8 @@ void main() {
       final clipFinder = find.byKey(const Key('player_body_dismiss_clip'));
       final ClipRRect clip = tester.widget(clipFinder);
       final borderRadius = clip.borderRadius as BorderRadius;
-      expect(borderRadius.topLeft, equals(const Radius.circular(12.0)));
-      expect(borderRadius.topRight, equals(const Radius.circular(12.0)));
+      expect(borderRadius.topLeft, equals(const Radius.circular(28.0)));
+      expect(borderRadius.topRight, equals(const Radius.circular(28.0)));
 
       await gesture.up();
       await tester.pump(const Duration(milliseconds: 300));
@@ -290,7 +291,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(player: player, auth: auth));
       await tester.pump(const Duration(milliseconds: 100));
 
-      final topBarFinder = find.byType(TopBar);
+      final topBarFinder = find.byType(M3PlayerTopBar);
       expect(topBarFinder, findsOneWidget);
 
       final gesture = await tester.startGesture(tester.getCenter(topBarFinder));
@@ -304,8 +305,8 @@ void main() {
       final clipFinder = find.byKey(const Key('player_body_dismiss_clip'));
       final ClipRRect clip = tester.widget(clipFinder);
       final borderRadius = clip.borderRadius as BorderRadius;
-      expect(borderRadius.topLeft, equals(const Radius.circular(12.0)));
-      expect(borderRadius.topRight, equals(const Radius.circular(12.0)));
+      expect(borderRadius.topLeft, equals(const Radius.circular(28.0)));
+      expect(borderRadius.topRight, equals(const Radius.circular(28.0)));
 
       await gesture.up();
       await tester.pump(const Duration(milliseconds: 300));

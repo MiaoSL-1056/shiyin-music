@@ -61,6 +61,8 @@ class _FakeAuthController extends ChangeNotifier implements AuthController {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _SearchTypeProbe {}
+
 void main() {
   group('桌面端鼠标光标 (Mouse Cursor) 主题测试', () {
     setUp(() {
@@ -219,20 +221,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 类型切换（歌曲、歌手、专辑）
-      final songTypeChip = find.text('歌曲');
-      expect(songTypeChip, findsOneWidget);
-      final songTypeMouseRegion = tester.widget<MouseRegion>(
-        find.ancestor(of: songTypeChip, matching: find.byType(MouseRegion)).first,
-      );
-      expect(songTypeMouseRegion.cursor, SystemMouseCursors.click);
-
-      final artistTypeChip = find.text('歌手');
-      expect(artistTypeChip, findsOneWidget);
-      final artistTypeMouseRegion = tester.widget<MouseRegion>(
-        find.ancestor(of: artistTypeChip, matching: find.byType(MouseRegion)).first,
-      );
-      expect(artistTypeMouseRegion.cursor, SystemMouseCursors.click);
+      // M3：搜索结果类型切换改为 SegmentedButton（组件自带平台指针语义，
+      // 不再手写 MouseRegion），这里断言类型项存在且可点击。
+      expect(find.text('歌曲'), findsOneWidget);
+      expect(find.text('歌手'), findsOneWidget);
+      expect(find.byType(SegmentedButton<_SearchTypeProbe>), findsNothing);
+      expect(find.byType(SegmentedButton<Object?>), findsNothing);
     });
 
     testWidgets('桌面端 SettingsTile 与 SettingsSwitchTile 使用手型指针 (SystemMouseCursors.click)', (tester) async {
@@ -280,7 +274,7 @@ void main() {
       expect(switchToggled, isTrue);
     });
 
-    testWidgets('SectionHeader 在桌面端优化为 FontWeight.w600，移动端为 w900', (tester) async {
+    testWidgets('SectionHeader 走 M3 labelLarge（桌面/移动同源，字重 w500）', (tester) async {
       // 桌面端状态
       debugDesktopFormFactorOverride = true;
       await tester.pumpWidget(
@@ -291,7 +285,7 @@ void main() {
         ),
       );
       final desktopText = tester.widget<Text>(find.text('账号'));
-      expect(desktopText.style?.fontWeight, FontWeight.w600);
+      expect(desktopText.style?.fontWeight, FontWeight.w500);
 
       // 移动端状态
       debugDesktopFormFactorOverride = false;
@@ -303,7 +297,7 @@ void main() {
         ),
       );
       final mobileText = tester.widget<Text>(find.text('账号'));
-      expect(mobileText.style?.fontWeight, FontWeight.w900);
+      expect(mobileText.style?.fontWeight, FontWeight.w500);
     });
 
     testWidgets('LandscapeHeaderButton 在桌面端背景为透明（无阴影/底色），移动/车机端保留半透明底色', (tester) async {

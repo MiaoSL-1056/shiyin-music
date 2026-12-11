@@ -247,13 +247,13 @@ void main() {
     expect(pageView.controller?.page, 0.0);
 
     // Tap on '电台' tab
-    await tester.tap(find.text('电台'));
+    await tester.tap(find.byKey(const ValueKey('section_tab_2')));
     await tester.pumpAndSettle();
 
     expect(pageView.controller?.page, 2.0);
 
     // Tap on '推荐' tab
-    await tester.tap(find.text('推荐'));
+    await tester.tap(find.byKey(const ValueKey('section_tab_0')));
     await tester.pumpAndSettle();
 
     expect(pageView.controller?.page, 0.0);
