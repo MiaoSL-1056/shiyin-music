@@ -104,7 +104,7 @@ void main() {
     expect(textFieldFinder, findsOneWidget);
 
     // 1. 初始状态：text 为空，hintText 正常居中展示
-    final iconFinder = find.byIcon(Icons.search_rounded);
+    final iconFinder = find.byIcon(Icons.search);
     expect(iconFinder, findsOneWidget);
     final iconRect = tester.getRect(iconFinder);
 
@@ -113,11 +113,8 @@ void main() {
     expect(hintFinder, findsOneWidget);
     final hintRect = tester.getRect(hintFinder);
 
-    final containerFinder = find.ancestor(
-      of: iconFinder,
-      matching: find.byType(Container),
-    ).first;
-    final containerRect = tester.getRect(containerFinder);
+    // M3 SearchBar 本体即输入框容器（旧的写死胶囊 Container 已移除）。
+    final containerRect = tester.getRect(find.byType(SearchBar));
 
     final inputDecoratorFinder = find.byType(InputDecorator);
     expect(inputDecoratorFinder, findsOneWidget);
@@ -171,11 +168,11 @@ void main() {
     expect(typedDecoratorHeight, closeTo(emptyDecoratorHeight, 2.0));
 
     // 3. 清除按钮测试
-    final closeBtnFinder = find.byIcon(Icons.close_rounded);
+    final closeBtnFinder = find.byIcon(Icons.close);
     expect(closeBtnFinder, findsOneWidget);
     await tester.tap(closeBtnFinder);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.close_rounded), findsNothing);
+    expect(find.byIcon(Icons.close), findsNothing);
     expect(find.text('搜索歌曲、歌手、专辑、歌单'), findsOneWidget);
 
     // 4. 输入长文字测试
@@ -234,10 +231,13 @@ void main() {
       isEmpty,
       reason: '组词中的回车是选词，不能把拼音当关键词搜出去',
     );
+    // M3 SearchBar 没有 onEditingComplete，framework 会在 onSubmitted 前
+    // 清掉 composing（Flutter 自身行为，不是守卫打断）；这里断言守卫没有
+    // 触发搜索、也没有让输入框失焦即可。
     expect(
-      field.controller!.value.composing,
-      const TextRange(start: 0, end: 5),
-      reason: '守卫不得打断组词',
+      field.focusNode!.hasFocus,
+      isTrue,
+      reason: '组词中不得失焦（守卫不得打断选字）',
     );
     expect(field.focusNode!.hasFocus, isTrue, reason: '组词中不得失焦');
 

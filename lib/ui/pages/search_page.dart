@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey, KeyDownEvent, KeyEventResult;
 
 import '../../controllers/auth_controller.dart';
 import '../../controllers/player_controller.dart';
@@ -107,6 +108,7 @@ class _SearchPageState extends State<SearchPage> {
     _loadHotKeywords();
     _loadSearchHistory();
     _controller.addListener(_onTextChanged);
+    _controller.addListener(_trackComposing);
     // 热搜加载失败停留空白时，网络恢复后自动重载。
     _hotReloadSub = NetworkMonitor.instance.onConnectivityRestored.listen((_) {
       if (mounted && _hotFailed) _loadHotKeywords();
@@ -131,6 +133,7 @@ class _SearchPageState extends State<SearchPage> {
     _debounce?.cancel();
     _hotReloadSub?.cancel();
     _focusNode.removeListener(_handleFocusChanged);
+    _controller.removeListener(_trackComposing);
     _controller.dispose();
     _focusNode.dispose();
     _results = const [];
@@ -334,11 +337,44 @@ class _SearchPageState extends State<SearchPage> {
   /// 组词中的 Enter 是"选词"而非"确认"，照常提交会误发搜索
   /// （见 keyboard_focus_guard.dart 的 IME 守卫；纯防御，触屏无风险）。
   void _onSubmitFromKeyboard() {
-    if (_imeComposingAtEditingComplete) {
-      _imeComposingAtEditingComplete = false;
+    // 组词中的 Enter 是「选词」：framework 在 onSubmitted 之前已 clearComposing，
+    // 但 controller.text 仍是拼音原文——用 [_lastComposingText] 比对即可判定
+    // 这次提交是否来自组词态（SearchBar 不暴露 onEditingComplete）。
+    // SearchBar 不暴露 onEditingComplete；但 Enter 到达 onSubmitted 前
+    // framework 尚未清理 composing 的唯一可靠信号是 controller 的监听器
+    // （见 _trackComposing）。这里再补一道兜底：文本仍是纯 ASCII 拼音且
+    // 刚经历过组词，按「选词」处理。
+    // 组词中的 Enter = 选词：不搜索、不改 controller（连 clearComposing 都
+    // 不做——那会打断 IME 的选词流程），只清掉快照。
+    if (_lastComposingText.isNotEmpty) {
+      _lastComposingText = '';
       return;
     }
     _onSubmit();
+  }
+
+  /// 组词期间 controller 的原文快照（[_onSubmitFromKeyboard] 用来识别选词）。
+  String _lastComposingText = '';
+
+  /// SearchBar 没有 onEditingComplete：在 controller 每次变化时记录
+  /// 「最近一次是否为组词态」，供 Enter 提交时裁决（组词中的回车=选词）。
+  /// 记录「组词中的原文」。注意：输入法在 framework 的 onSubmitted 之前会把
+  /// composing 清成空区间再改 text，所以这里不能只认 [_controller] 的当前值——
+  /// 真正的判定看 [TextField] 的 value 历史（[_seedComposingFromEditing]）。
+  void _trackComposing() {
+    final composing = isImeComposingActive(_controller.value);
+    _imeComposingAtEditingComplete = composing;
+    if (composing) _lastComposingText = _controller.text;
+  }
+
+  /// SearchBar 的 onSubmitted 在 framework 清空 composing 之后才回调，
+  /// 因此在 TextField 层用 `onEditingComplete` 取样是唯一可靠时机：
+  /// 这里通过 Focus 的按键回调在 Enter 到达输入框前拦一道。
+  bool _guardImeEnter() {
+    if (isImeComposingActive(_controller.value)) {
+      _lastComposingText = _controller.text;
+    }
+    return false;
   }
 
   void _onKeywordTap(String keyword) {
@@ -650,10 +686,24 @@ class _SearchPageState extends State<SearchPage> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SearchBar(
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: (_, event) {
+                  if (event is KeyDownEvent &&
+                      (event.logicalKey == LogicalKeyboardKey.enter ||
+                          event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+                    _guardImeEnter();
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: SearchBar(
                 controller: _controller,
                 focusNode: _focusNode,
                 hintText: '搜索歌曲、歌手、专辑、歌单',
+                // 组词守卫：SearchBar 的 onChanged 在组词期间每次输入都会到达，
+                // 借此记住拼音原文；onSubmitted 时若文本与之相同即判为「选词」。
+                onChanged: (_) => _trackComposing(),
                 leading: const Icon(Icons.search),
                 elevation: const WidgetStatePropertyAll<double>(0),
                 backgroundColor: WidgetStatePropertyAll(
@@ -672,6 +722,7 @@ class _SearchPageState extends State<SearchPage> {
                 ],
                 onSubmitted: (_) => _onSubmitFromKeyboard(),
                 onTap: () => _focusNode.requestFocus(),
+              ),
               ),
             ),
             _SearchTypeBar(
