@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'm3_home_search_header.dart';
+
 /// 首页的 M3 顶栏 + 内容区外壳。
 ///
 /// 旧首页的顶栏是「自制可收折吸顶头 + 自绘胶囊指示器」，滚动进度由每个
@@ -20,6 +22,7 @@ class M3HomeScaffold extends StatelessWidget {
     required this.onSettings,
     required this.body,
     this.trailing,
+    this.onIdentify,
   });
 
   final String title;
@@ -30,6 +33,9 @@ class M3HomeScaffold extends StatelessWidget {
   final Widget body;
   final Widget? trailing;
 
+  /// 搜索胶囊内的「♫」识曲入口（不支持识曲的平台传 null）。
+  final VoidCallback? onIdentify;
+
   static const List<(String, IconData)> _sections = [
     ('推荐', Icons.auto_awesome_outlined),
     ('排行榜', Icons.bar_chart),
@@ -39,8 +45,6 @@ class M3HomeScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final width = MediaQuery.sizeOf(context).width;
-    final expanded = width >= 840;
     return Scaffold(
       backgroundColor: scheme.surface,
       body: SafeArea(
@@ -48,12 +52,24 @@ class M3HomeScaffold extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Header(
+            M3HomeSearchHeader(
               title: title,
               onSearch: onSearch,
-              onSettings: onSettings,
-              trailing: trailing,
+              onIdentify: onIdentify,
             ),
+            if (onSettings != null)
+              // 设置入口收紧为页头右上角图标（M3 顶部应用栏动作位）。
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: '设置',
+                    onPressed: onSettings,
+                    icon: const Icon(Icons.settings_outlined),
+                  ),
+                ),
+              ),
             // M3 一级/二级页签（primary tabs）：横向排列、选中项带
             // secondaryContainer 胶囊指示器。
             //
@@ -154,63 +170,3 @@ class _SectionTabs extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.title,
-    required this.onSearch,
-    required this.onSettings,
-    this.trailing,
-  });
-
-  final String title;
-  final VoidCallback onSearch;
-  final VoidCallback? onSettings;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '时音',
-            style: textTheme.labelMedium?.copyWith(color: scheme.primary),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  switchInCurve: Curves.easeOutCubic,
-                  child: Text(
-                    title,
-                    key: ValueKey(title),
-                    style: textTheme.headlineMedium?.copyWith(
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                ),
-              ),
-              if (trailing != null) trailing!,
-              IconButton(
-                tooltip: '搜索',
-                onPressed: onSearch,
-                icon: const Icon(Icons.search),
-              ),
-              if (onSettings != null)
-                IconButton(
-                  tooltip: '设置',
-                  onPressed: onSettings,
-                  icon: const Icon(Icons.settings_outlined),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}

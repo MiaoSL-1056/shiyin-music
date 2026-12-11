@@ -562,20 +562,20 @@ class LibraryPageState extends State<LibraryPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 设计稿我的页：[50,49] 标题「我的」30px / w500 / onSurface。
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
+              padding: const EdgeInsets.fromLTRB(20, 40, 8, 12),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       '我的',
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w500,
+                        color: scheme.onSurface,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: '搜索',
-                    onPressed: _openSearch,
-                    icon: const Icon(Icons.search),
                   ),
                   if (!(_isLandscape(context) && widget.theme.carModeEnabled))
                     IconButton(
@@ -1262,99 +1262,6 @@ class _QuickHubTileState extends State<_QuickHubTile> {
 }
 
 // --- 3. 折叠分组组件 (Collapsible Section) ---
-
-class _CollapsibleSection extends StatelessWidget {
-  const _CollapsibleSection({
-    required this.title,
-    this.count,
-    required this.isExpanded,
-    required this.onToggle,
-    required this.child,
-    this.trailingActions,
-  });
-
-  final String title;
-  final int? count;
-  final bool isExpanded;
-  final VoidCallback onToggle;
-  final Widget child;
-  final List<Widget>? trailingActions;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: Tooltip(
-            message: isExpanded ? '点击收起 $title' : '点击展开 $title',
-            waitDuration: AppDesktopTheme.tooltipWaitDuration,
-            child: InkWell(
-              onTap: onToggle,
-              mouseCursor: SystemMouseCursors.click,
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-                child: Row(
-                  children: [
-                    AnimatedRotation(
-                      turns: isExpanded ? 0.0 : -0.25,
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOutCubic,
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 22,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 16,
-                      ),
-                    ),
-                    if (count != null) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        '$count',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
-                    ...?trailingActions,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        AnimatedCrossFade(
-          firstChild: child,
-          secondChild: const SizedBox.shrink(),
-          crossFadeState: isExpanded
-              ? CrossFadeState.showFirst
-              : CrossFadeState.showSecond,
-          duration: const Duration(milliseconds: 220),
-          sizeCurve: Curves.easeOutCubic,
-        ),
-      ],
-    );
-  }
-}
-
-// --- 4. 排序选项条目 (Sort Option Tile) ---
 
 class _SortOptionTile extends StatelessWidget {
   const _SortOptionTile({

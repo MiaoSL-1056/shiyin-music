@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey, KeyDownEvent, KeyEventResult;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, KeyDownEvent;
 
 import '../../controllers/auth_controller.dart';
 import '../../controllers/player_controller.dart';
@@ -12,7 +12,6 @@ import '../../services/music_api.dart';
 import '../../services/network_monitor.dart';
 import '../../services/search_history_service.dart';
 import '../widgets/artwork.dart';
-import '../widgets/app_search_field.dart';
 import '../widgets/horizontal_wheel_scroll.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/song_action_sheets.dart' show toggleLikeWithFeedback;
@@ -316,11 +315,9 @@ class _SearchPageState extends State<SearchPage> {
   /// framework 在没有自定义 `onEditingComplete` 时会先 `clearComposing()` +
   /// `unfocus()` 再调 `onSubmitted`，所以「在 onSubmitted 里读 composing」
   /// 恒为空（死守卫）。组词态只能在 `onEditingComplete` 取样。
-  var _imeComposingAtEditingComplete = false;
 
   void _handleEditingComplete() {
     final composing = isImeComposingActive(_controller.value);
-    _imeComposingAtEditingComplete = composing;
     // 自定义 onEditingComplete 会跳过 framework 默认的 clearComposing +
     // unfocus：非组词时补回失焦（收起键盘），组词中保留焦点继续选字。
     if (!composing) {
@@ -363,7 +360,6 @@ class _SearchPageState extends State<SearchPage> {
   /// 真正的判定看 [TextField] 的 value 历史（[_seedComposingFromEditing]）。
   void _trackComposing() {
     final composing = isImeComposingActive(_controller.value);
-    _imeComposingAtEditingComplete = composing;
     if (composing) _lastComposingText = _controller.text;
   }
 

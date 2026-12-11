@@ -15,10 +15,12 @@ import '../../models/app_version.dart';
 import '../../models/music_models.dart';
 import '../../services/app_update_service.dart';
 import '../../services/cache_service.dart';
+import '../../services/identify_service.dart';
 import '../../services/music_api.dart';
 import '../adaptive_layout.dart';
 import '../m3/m3_home_scaffold.dart';
 import '../m3/m3_section_header.dart';
+import 'identify_page.dart';
 import 'search_page.dart';
 import '../form_factor.dart';
 import '../widgets/app_update_widgets.dart';
@@ -2253,6 +2255,8 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
           onSectionSelected: (i) => _handleSectionTap(i, animatePage: true),
           onSearch: _openSearch,
           onSettings: _openSettings,
+          // 设计稿搜索胶囊里的「♫」：支持识曲的平台才渲染入口。
+          onIdentify: IdentifyService.isSupported ? _openIdentify : null,
           body: safeContent,
         );
       },
@@ -2269,6 +2273,21 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
       default:
         return '推荐';
     }
+  }
+
+  /// 设计稿搜索胶囊内的识曲入口（防抖与全屏路由与搜索页一致）。
+  void _openIdentify() {
+    if (!IdentifyService.tryConsumeEntry()) return;
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => IdentifyPage(
+          player: widget.player,
+          auth: widget.auth,
+          musicApi: widget.api,
+        ),
+      ),
+    );
   }
 
   void _openSearch() {

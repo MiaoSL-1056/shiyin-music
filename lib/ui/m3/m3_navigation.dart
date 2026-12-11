@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../controllers/player_controller.dart';
+import 'm3_floating_nav_bar.dart';
 import 'window_class.dart';
 
 /// Material 3 导航目的地模型。
@@ -19,13 +20,10 @@ class M3Destination {
   final IconData selectedIcon;
 }
 
-/// AppShell 的五个一级目的地（M3 建议 3–5 个）。
+/// 悬浮底栏的两个一级目的地（设计稿：首页 / 我的）。
 const List<M3Destination> kM3Destinations = <M3Destination>[
-  M3Destination(label: '推荐', icon: Icons.explore_outlined, selectedIcon: Icons.explore),
-  M3Destination(label: '排行榜', icon: Icons.bar_chart_outlined, selectedIcon: Icons.bar_chart),
-  M3Destination(label: '电台', icon: Icons.radio_outlined, selectedIcon: Icons.radio),
-  M3Destination(label: '曲库', icon: Icons.library_music_outlined, selectedIcon: Icons.library_music),
-  M3Destination(label: '我的', icon: Icons.account_circle_outlined, selectedIcon: Icons.account_circle),
+  M3Destination(label: '首页', icon: Icons.home_outlined, selectedIcon: Icons.home),
+  M3Destination(label: '我的', icon: Icons.person_outline, selectedIcon: Icons.person),
 ];
 
 /// 搜索入口（在导航栏顶部的 FAB，而不是第五个 tab）。
@@ -44,6 +42,7 @@ class M3NavigationScaffold extends StatelessWidget {
     required this.onSearch,
     required this.body,
     required this.player,
+    required this.onOpenPlayer,
     this.railExtended = false,
   });
 
@@ -52,6 +51,10 @@ class M3NavigationScaffold extends StatelessWidget {
   final VoidCallback onSearch;
   final Widget body;
   final PlayerController player;
+
+  /// 点底部唱片按钮：打开全屏播放页（由 AppShell 注入，保持路由集中）。
+  final VoidCallback onOpenPlayer;
+
   final bool railExtended;
 
   @override
@@ -86,39 +89,46 @@ class M3NavigationScaffold extends StatelessWidget {
           selectedIndex: selectedIndex,
           onDestinationSelected: onDestinationSelected,
           body: body,
+          player: player,
+          onOpenPlayer: onOpenPlayer,
         );
       },
     );
   }
 }
 
-/// compact：底部 NavigationBar + 顶部搜索 FAB。
+/// compact：悬浮胶囊底栏（设计稿）+ 悬浮迷你播放条。
 class _BarLayout extends StatelessWidget {
   const _BarLayout({
     required this.selectedIndex,
     required this.onDestinationSelected,
     required this.body,
+    required this.player,
+    required this.onOpenPlayer,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final Widget body;
+  final PlayerController player;
+  final VoidCallback onOpenPlayer;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // extendBody：内容延伸到悬浮底栏之下，底栏浮在内容之上。
+      extendBody: true,
       body: body,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: onDestinationSelected,
-        destinations: [
-          for (final d in kM3Destinations)
-            NavigationDestination(
-              icon: Icon(d.icon),
-              selectedIcon: Icon(d.selectedIcon),
-              label: d.label,
-            ),
-        ],
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.paddingOf(context).bottom > 0 ? 0 : 4,
+        ),
+        child: M3FloatingNavBar(
+          selectedIndex: selectedIndex,
+          onSelected: onDestinationSelected,
+          player: player,
+          onOpenPlayer: onOpenPlayer,
+        ),
       ),
     );
   }

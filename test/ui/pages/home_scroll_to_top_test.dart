@@ -9,6 +9,7 @@ import 'package:shiyin_music/models/music_models.dart';
 import 'package:shiyin_music/services/cache_service.dart';
 import 'package:shiyin_music/services/music_api.dart';
 import 'package:shiyin_music/ui/form_factor.dart';
+import 'package:shiyin_music/ui/m3/m3_floating_nav_bar.dart';
 import 'package:shiyin_music/ui/m3/m3_home_scaffold.dart';
 import 'package:shiyin_music/ui/pages/app_shell.dart';
 import 'package:shiyin_music/ui/widgets/home_collapsible_header.dart';
@@ -214,11 +215,22 @@ Song _song(int i) => Song(
 /// M3 首页分区页签（AppShell 内唯一的 key，避免与内容区同名标题冲突）。
 Finder sectionSegment(int index) => find.byKey(ValueKey('section_tab_$index'));
 
-/// M3 导航目的地（底部 NavigationBar / 宽屏 NavigationRail）。
-Finder navDestination(String label) => find.descendant(
-      of: find.byWidgetPredicate((w) => w is NavigationBar || w is NavigationRail),
-      matching: find.text(label),
-    );
+/// M3 导航目的地：悬浮底栏（2 项）或宽屏 NavigationRail。
+/// 悬浮底栏里分区不再是目的地，调用方传 '推荐' 时映射到底栏的「首页」。
+Finder navDestination(String label) {
+  final barLabel = (label == '推荐' || label == '排行榜' || label == '电台')
+      ? '首页'
+      : label;
+  final inFloating = find.descendant(
+    of: find.byType(M3FloatingNavBar),
+    matching: find.text(barLabel),
+  );
+  if (inFloating.evaluate().isNotEmpty) return inFloating;
+  return find.descendant(
+    of: find.byType(NavigationRail),
+    matching: find.text(label),
+  );
+}
 
 void main() {
   ThemeController();
@@ -641,9 +653,12 @@ void main() {
     final api = await pumpAppShell(tester, size: const Size(800, 1000));
     final initialDailyCalls = api.dailyRecommendCalls;
 
-    // M3：800dp 属 medium，导航形态是 NavigationRail，分区是一级目的地。
+    // M3：800dp 属 medium，导航形态是 NavigationRail（首页 / 我的 两项）。
     expect(find.byType(NavigationRail), findsOneWidget);
-    final recommendItem = navDestination('推荐');
+    final recommendItem = find.descendant(
+      of: find.byType(NavigationRail),
+      matching: find.text('首页'),
+    );
     expect(recommendItem, findsOneWidget);
 
     await tester.tap(recommendItem);
@@ -659,15 +674,15 @@ void main() {
 
     final sidebar = find.byType(NavigationRail);
     expect(sidebar, findsOneWidget);
-    // 首页三个子 tab（推荐/排行榜/电台）与「我的」全部提升为一级导航。
-    for (final label in ['推荐', '排行榜', '电台', '我的']) {
+    // 设计稿：一级导航只有「首页」「我的」两项。
+    for (final label in ['首页', '我的']) {
       expect(
         find.descendant(of: sidebar, matching: find.text(label)),
         findsOneWidget,
       );
     }
-    // 搜索动作在 M3 导航里始终可达（Rail 顶部按钮 + 页头搜索）。
-    expect(find.byTooltip('搜索'), findsWidgets);
+    // 搜索入口：设计稿放在首页搜索胶囊右侧的「搜索」按钮上。
+    expect(find.text('搜索'), findsWidgets);
     // 内容区不再渲染胶囊 tab，导航完全收敛到侧栏。
     expect(find.byType(HomeCapsuleTabBar), findsNothing);
     expect(find.text('大家都在听'), findsOneWidget);
@@ -681,7 +696,7 @@ void main() {
         );
     expect(homePageView().controller?.page ?? -1, 0);
 
-    await tester.tap(navDestination('电台'));
+    await tester.tap(sectionSegment(2));
     await tester.pumpAndSettle();
 
     expect(homePageView().controller?.page ?? -1, 2);

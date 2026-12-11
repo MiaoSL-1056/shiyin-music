@@ -5,7 +5,6 @@ import '../../controllers/player_controller.dart';
 import '../../models/music_models.dart';
 import '../player/player_route.dart';
 import '../widgets/toast.dart';
-import '../m3/m3_tokens.dart';
 
 /// M3 播放页顶部栏：关闭 + 歌曲信息 + 更多，下滑关闭手势。
 ///

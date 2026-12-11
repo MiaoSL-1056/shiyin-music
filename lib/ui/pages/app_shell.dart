@@ -11,9 +11,12 @@ import '../../controllers/local_music_controller.dart';
 import '../../models/startup_page.dart';
 import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
-import '../widgets/mini_player.dart';
 import '../widgets/car_left_player_panel.dart';
+import '../m3/m3_floating_nav_bar.dart';
+import '../m3/m3_home_search_header.dart';
 import '../m3/m3_navigation.dart';
+import '../player/player_route.dart';
+import '../widgets/artwork.dart';
 import '../widgets/lazy_indexed_stack.dart';
 import '../m3/window_class.dart';
 import '../desktop/desktop_shell.dart';
@@ -68,8 +71,6 @@ class _AppShellState extends State<AppShell> {
   /// 导航目的地「重复点选」的计时窗口（单击不动作，双击回顶刷新）。
   DateTime? _lastDestTapTime;
 
-  /// 曲库 / 我的 共用 LibraryPage，记录当前落点。
-  LibraryFocus _libraryFocus = LibraryFocus.overview;
 
   @override
   void initState() {
@@ -77,8 +78,6 @@ class _AppShellState extends State<AppShell> {
     _index = widget.startupPage.shellIndex;
     // 启动页是「我的」时没有首页子 tab 可记：回到首页默认落在推荐。
     _lastHomeTab = _index >= 1 && _index <= 3 ? _index : 1;
-    // 启动页是「我的」时落点在账号区（M3 的我的 = 账号 + 入口）。
-    _libraryFocus = LibraryFocus.overview;
   }
 
   /// 车机顶栏点中当前 tab：直接回到顶部并刷新（含均衡器动画，
@@ -325,23 +324,8 @@ class _AppShellState extends State<AppShell> {
       localMusic: widget.localMusic,
     );
 
-    // 首页三 tab（推荐/排行榜/电台）共用同一个 HomePage 实例（内部 PageView
-    // 承载），「曲库」「我的」各自独立页面：所以导航索引 0..2 都映射到
-    // HomePage，第 3 项是曲库页，第 4 项仍复用「我的」页（LibraryPage）
-    // 并滚动到账号分节。
-    // 曲库与我的共用同一页（LibraryPage），通过落点区分：
-    // 曲库 → 直接滚到歌单分组；我的 → 账号与快捷入口。
-    // 注意 _index 只记录 shellIndex，「曲库」「我的」都映射到 0，
-    // 因此额外用 _libraryFocus 记住用户点的是哪一个。
-    Widget contentFor(int navIndex) {
-      if (navIndex == 3 || navIndex == 4) {
-        return KeyedSubtree(
-          key: ValueKey('library_${_libraryFocus.name}'),
-          child: libraryPage,
-        );
-      }
-      return homePage;
-    }
+    // 首页三 tab（推荐/排行榜/电台）共用 HomePage 实例（内部 PageView 承载）；
+    // 底栏「我的」对应 LibraryPage。两页常驻 IndexedStack，切换只改可见性。
 
     final navIndex = _navIndexFromShellIndex(_index);
     // 页面常驻（IndexedStack）：切换只改可见性，滚到哪、选到哪个子分区
@@ -354,15 +338,26 @@ class _AppShellState extends State<AppShell> {
             children: [homePage, libraryPage],
           ),
         ),
-        // compact 形态下的迷你播放器（M3 底部卡片式，浮在导航栏之上）。
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: 16,
-          child: MediaQuery.sizeOf(context).width >= M3WindowClass.compactMax
-              ? const SizedBox.shrink()
-              : MiniPlayer(player: widget.player, auth: widget.auth),
-        ),
+        // 设计稿：悬浮底栏之上的迷你播放条（封面 + 歌名 + 播放键）。
+        // 仅 compact 形态（<600dp）显示；宽屏形态由 Rail 底部承担。
+        if (MediaQuery.sizeOf(context).width < M3WindowClass.compactMax)
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: M3FloatingNavBar.height + 16 + MediaQuery.paddingOf(context).bottom + 8,
+            child: M3FloatingPlayerBar(
+              title: widget.player.currentSong?.title ?? '还没有在播放的歌曲',
+              subtitle: widget.player.currentSong?.artist ?? '去挑一首喜欢的歌吧',
+              isPlaying: widget.player.isPlaying,
+              leading: _PlayerBarCover(player: widget.player, auth: widget.auth),
+              onTap: () => PlayerPageRoute.open(
+                context,
+                player: widget.player,
+                auth: widget.auth,
+              ),
+              onPlayPause: widget.player.togglePlay,
+            ),
+          ),
         // 搜索入口在 compact 形态由各页面顶部的 M3 SearchBar 承担；
         // 宽屏形态由 NavigationRail 顶部按钮承担。
       ],
@@ -374,24 +369,9 @@ class _AppShellState extends State<AppShell> {
         selectedIndex: navIndex,
         onDestinationSelected: (i) {
           final shellIndex = _shellIndexFromNavIndex(i);
-          // 曲库（3）与我的（4）同页不同落点：先更新落点再切页，
-          // 让 HomePage/LibraryPage 在下一帧按新落点滚动。
-          final focus = i == 3 ? LibraryFocus.playlists : LibraryFocus.overview;
-          if (i >= 3 && shellIndex == _index && focus == _libraryFocus) {
-            // 已经在同一落点重复点选：回顶（M3「再次点选回到列表顶部」）。
-            _libraryKey.currentState?.applyFocus(focus);
-            return;
-          }
-          if (i >= 3 && focus != _libraryFocus) {
-            setState(() => _libraryFocus = focus);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _libraryKey.currentState?.applyFocus(focus);
-            });
-          }
-          if (shellIndex == _index) {
-            // 点当前目的地：单击不动作，350ms 内连点两次才回顶 + 刷新
-            // （与旧底栏「首页」同款双击语义；不注册 InkWell.onDoubleTap，
-            // 否则 Flutter 会为消歧把每次单击推迟约 300ms 才派发）。
+          // 点当前目的地：单击不动作，350ms 内连点两次才回顶 + 刷新。
+          if (shellIndex == _index &&
+              (i == 1 || _navIndexFromShellIndex(_index) == i)) {
             final now = appShellNow();
             final last = _lastDestTapTime;
             if (last != null &&
@@ -403,18 +383,20 @@ class _AppShellState extends State<AppShell> {
             _lastDestTapTime = now;
             return;
           }
-          // 从其它目的地切回来：旧底栏语义是「单击回首页即刷新」
-          // （「我的」页点「首页」会回首页重取推荐流），这里保持同一行为。
           _lastDestTapTime = null;
           _setShellIndex(shellIndex);
           if (shellIndex == 1) {
-            // 回到首页分区：回顶并刷新（旧底栏「首页」单击即刷新的语义）。
             WidgetsBinding.instance.addPostFrameCallback((_) {
               final refresh = _homeKey.currentState?.scrollToTopAndRefresh();
               if (refresh != null) unawaited(refresh);
             });
           }
         },
+        onOpenPlayer: () => PlayerPageRoute.open(
+          context,
+          player: widget.player,
+          auth: widget.auth,
+        ),
         onSearch: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => SearchPage(
@@ -430,23 +412,11 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// shellIndex（0=我的，1/2/3=首页子 tab）→ 导航栏索引（0..4）。
-  int _navIndexFromShellIndex(int shellIndex) {
-    if (shellIndex == 0) return 4;
-    // 1..3 → 0..2
-    return (shellIndex - 1).clamp(0, 2);
-  }
+  /// shellIndex（0=我的，1/2/3=首页子 tab）→ 悬浮底栏索引（0=首页，1=我的）。
+  int _navIndexFromShellIndex(int shellIndex) => shellIndex == 0 ? 1 : 0;
 
-  /// 导航栏索引 → shellIndex。
-  int _shellIndexFromNavIndex(int navIndex) {
-    switch (navIndex) {
-      case 3: // 曲库
-      case 4: // 我的
-        return 0;
-      default:
-        return navIndex + 1;
-    }
-  }
+  /// 底栏索引 → shellIndex（首页=最近浏览的分区，我的=0）。
+  int _shellIndexFromNavIndex(int navIndex) => navIndex == 0 ? _lastHomeTab : 0;
 
   Widget _buildCarTopNavBar(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -782,4 +752,27 @@ class _VolumeUpIntent extends Intent {
 
 class _VolumeDownIntent extends Intent {
   const _VolumeDownIntent();
+}
+
+
+/// 迷你播放条左侧封面（复用 Artwork 组件，45 显示尺寸）。
+class _PlayerBarCover extends StatelessWidget {
+  const _PlayerBarCover({required this.player, required this.auth});
+
+  final PlayerController player;
+  final AuthController auth;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = player.currentSong;
+    final scheme = Theme.of(context).colorScheme;
+    return ClipOval(
+      child: song == null || song.coverUrl == null
+          ? ColoredBox(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              child: Icon(Icons.music_note, color: scheme.primary),
+            )
+          : Artwork(url: song.coverUrl, size: 44, borderRadius: 22),
+    );
+  }
 }
