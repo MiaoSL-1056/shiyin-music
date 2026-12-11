@@ -520,15 +520,23 @@ void main() {
 
   ScrollableState nearestScrollableOf(WidgetTester tester, Finder finder) {
     // ancestor 按由近到远排序；取第一个纵向 Scrollable（横向横轨不算）。
+    // 找不到时退化为「页面上唯一的纵向 Scrollable」，避免多点同名列
+    // 找不到祖先时的 StateError（M3 顶栏与内容里会出现同名文字）。
     final candidates = tester.stateList<ScrollableState>(
       find.ancestor(of: finder, matching: find.byType(Scrollable)),
     );
-    return candidates.firstWhere(
+    final vertical = candidates.where(
       (s) =>
           s.axisDirection == AxisDirection.down ||
           s.axisDirection == AxisDirection.up,
-      orElse: () => candidates.first,
     );
+    if (vertical.isNotEmpty) return vertical.first;
+    if (candidates.isNotEmpty) return candidates.first;
+    return tester.stateList<ScrollableState>(find.byType(Scrollable)).firstWhere(
+          (s) =>
+              s.axisDirection == AxisDirection.down ||
+              s.axisDirection == AxisDirection.up,
+        );
   }
 
   /// 内容区分区标题（17px），直接处于内层纵滑之下，适合取内层滚动位置。
