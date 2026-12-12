@@ -554,24 +554,26 @@ class LibraryPageState extends State<LibraryPage> {
             // 设计稿我的页：[50,49] 标题「我的」30px / w500 / onSurface。
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 40, 8, 12),
+              // 首页与我的页共用同一套页头布局：大标题 + 紧邻其右的设置按钮。
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      '我的',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w500,
-                        color: scheme.onSurface,
-                      ),
+                  Text(
+                    '我的',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w500,
+                      color: scheme.onSurface,
                     ),
                   ),
-                  if (!(_isLandscape(context) && widget.theme.carModeEnabled))
+                  if (!(_isLandscape(context) && widget.theme.carModeEnabled)) ...[
+                    const SizedBox(width: 4),
                     IconButton(
                       tooltip: '设置',
                       onPressed: _openSettings,
                       icon: const Icon(Icons.settings_outlined),
                     ),
+                  ],
+                  const Spacer(),
                 ],
               ),
             ),

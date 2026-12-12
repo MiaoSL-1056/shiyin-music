@@ -21,6 +21,7 @@ class M3HomeSearchHeader extends StatelessWidget {
     required this.onSearch,
     this.onIdentify,
     this.onSearchWithQuery,
+    this.onSettings,
     this.showSearch = true,
     this.showTitle = true,
   });
@@ -31,6 +32,9 @@ class M3HomeSearchHeader extends StatelessWidget {
 
   /// 胶囊内直接提交的关键词（为空时退回 [onSearch]）。
   final ValueChanged<String>? onSearchWithQuery;
+
+  /// 设置入口（设计稿：紧挨在大标题右侧）。
+  final VoidCallback? onSettings;
   final VoidCallback? onIdentify;
   final bool showSearch;
   final bool showTitle;
@@ -40,26 +44,31 @@ class M3HomeSearchHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      // 与「我的」页使用同一组边距：左 20、上 40、右 8、下 12。
+      padding: const EdgeInsets.fromLTRB(20, 40, 8, 12),
+      child: Row(
         children: [
           if (showTitle)
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 12),
-              child: Text(
-                title,
-                style: textTheme.headlineMedium?.copyWith(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w500,
-                  color: scheme.onSurface,
-                ),
+            Text(
+              title,
+              style: textTheme.headlineMedium?.copyWith(
+                fontSize: 30,
+                fontWeight: FontWeight.w500,
+                color: scheme.onSurface,
               ),
             ),
+          if (onSettings != null) ...[
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: '设置',
+              onPressed: onSettings,
+              icon: const Icon(Icons.settings_outlined),
+            ),
+          ],
+          const Spacer(),
           if (showSearch)
             M3SearchCapsule(
               hintText: searchHint,
-              // 胶囊内直接输入的关键词交给调用方打开结果页。
               onSearch: (keyword) {
                 final handler = onSearchWithQuery;
                 if (handler != null) {
@@ -75,3 +84,4 @@ class M3HomeSearchHeader extends StatelessWidget {
     );
   }
 }
+

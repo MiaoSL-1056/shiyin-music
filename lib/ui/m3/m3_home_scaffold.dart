@@ -61,22 +61,10 @@ class M3HomeScaffold extends StatelessWidget {
               title: title,
               onSearch: onSearch,
               onIdentify: onIdentify,
+              onSettings: onSettings,
               onSearchWithQuery: onSearchWithQuery,
               showSearch: false,
             ),
-            if (onSettings != null)
-              // 设置入口收紧为页头右上角图标（M3 顶部应用栏动作位）。
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: IconButton(
-                    tooltip: '设置',
-                    onPressed: onSettings,
-                    icon: const Icon(Icons.settings_outlined),
-                  ),
-                ),
-              ),
             // M3 一级/二级页签（primary tabs）：横向排列、选中项带
             // secondaryContainer 胶囊指示器。
             //

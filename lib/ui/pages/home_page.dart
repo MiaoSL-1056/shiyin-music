@@ -2098,27 +2098,10 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                   ],
                 );
               } else {
-                content = Stack(
-                  children: [
-                    pageView,
-                    // 页面层固定顶栏：覆盖在 PageView 之上，横向切页时固定不动；
-                    // 收折进度由 _headerShrink 驱动（当前 tab 内容滚动增量跟手，
-                    // 上滑即现、下滑即隐，见 _updateHeaderShrink）。
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: ValueListenableBuilder<double>(
-                        valueListenable: _headerShrink,
-                        builder: (context, shrink, _) =>
-                            HomeCollapsibleHeaderView(
-                          delegate: headerDelegate,
-                          shrinkOffset: shrink,
-                        ),
-                      ),
-                    ),
-                  ],
-                );
+                // 旧的覆盖式可收折头（含重复的 推荐/排行榜/电台 胶囊栏与
+                // 搜索框）已移除：分区切换统一由 M3HomeScaffold 的页签承担，
+                // 搜索框统一由底部 M3SearchCapsule 承担。
+                content = pageView;
               }
         } else {
           // 车机模式：保留原有车机定制滚动与卡片布局

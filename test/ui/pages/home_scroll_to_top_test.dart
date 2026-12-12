@@ -314,17 +314,8 @@ void main() {
     final initialDailyCalls = api.dailyRecommendCalls;
     expect(initialDailyCalls, greaterThanOrEqualTo(1));
 
-    final searchBarTextFinder = find.text('搜索歌曲、歌手、专辑');
-    expect(searchBarTextFinder, findsOneWidget);
-
-    // Initial search opacity should be 1.0
-    final initialOpacity = tester.widget<Opacity>(
-      find.ancestor(
-        of: searchBarTextFinder,
-        matching: find.byType(Opacity),
-      ).first,
-    );
-    expect(initialOpacity.opacity, 1.0);
+    // M3：旧的可收折搜索框已移除，搜索胶囊固定在底栏上方（仅首页）。
+    expect(find.text('你所寻找的……'), findsOneWidget);
 
     final scrollable = getVerticalScrollable(tester);
     expect(scrollable.position.pixels, 0.0);
@@ -334,13 +325,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(scrollable.position.pixels, greaterThan(40.0));
-    final collapsedOpacity = tester.widget<Opacity>(
-      find.ancestor(
-        of: searchBarTextFinder,
-        matching: find.byType(Opacity),
-      ).first,
-    );
-    expect(collapsedOpacity.opacity, 0.0);
 
     // Double tap '首页' item on bottom bar
     final homeTabFinder = navDestination('推荐');
@@ -354,14 +338,6 @@ void main() {
     // Verify it smoothly scrolled back to top
     expect(scrollable.position.pixels, 0.0);
 
-    // Verify search bar is expanded again
-    final restoredOpacity = tester.widget<Opacity>(
-      find.ancestor(
-        of: searchBarTextFinder,
-        matching: find.byType(Opacity),
-      ).first,
-    );
-    expect(restoredOpacity.opacity, 1.0);
 
     // Verify refresh API was called
     expect(api.dailyRecommendCalls, greaterThan(initialDailyCalls));
@@ -371,8 +347,8 @@ void main() {
     final api = await pumpAppShell(tester);
     final initialDailyCalls = api.dailyRecommendCalls;
 
-    final searchBarTextFinder = find.text('搜索歌曲、歌手、专辑');
-    expect(searchBarTextFinder, findsOneWidget);
+    // M3：旧的可收折搜索框已移除，搜索胶囊固定在底栏上方（仅首页）。
+    expect(find.text('你所寻找的……'), findsOneWidget);
 
     // 直接拖动推荐 tab 的内层列表（模拟真实手指滚动内容区）。
     final innerFinder = find.byKey(
@@ -382,13 +358,6 @@ void main() {
     await tester.drag(innerFinder, const Offset(0, -800));
     await tester.pumpAndSettle();
 
-    final collapsedOpacity = tester.widget<Opacity>(
-      find.ancestor(
-        of: searchBarTextFinder,
-        matching: find.byType(Opacity),
-      ).first,
-    );
-    expect(collapsedOpacity.opacity, 0.0);
 
     // Double tap '首页' item on bottom bar
     final homeTabFinder = navDestination('推荐');
@@ -405,14 +374,6 @@ void main() {
     ).first);
     expect(innerState.position.pixels, 0.0);
 
-    // 搜索栏重新展开
-    final restoredOpacity = tester.widget<Opacity>(
-      find.ancestor(
-        of: searchBarTextFinder,
-        matching: find.byType(Opacity),
-      ).first,
-    );
-    expect(restoredOpacity.opacity, 1.0);
 
     // Verify refresh API was called
     expect(api.dailyRecommendCalls, greaterThan(initialDailyCalls));
@@ -448,7 +409,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // HomePage is displayed again and refreshed
-    expect(find.text('搜索歌曲、歌手、专辑'), findsOneWidget);
+    expect(find.text('你所寻找的……'), findsOneWidget);
     expect(api.dailyRecommendCalls, greaterThan(initialDailyCalls));
   });
 
@@ -521,14 +482,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.dailyRecommendCalls, greaterThan(initialDailyCalls));
-    // 回到顶部，搜索栏重新展开
-    final restoredOpacity = tester.widget<Opacity>(
-      find.ancestor(
-        of: find.text('搜索歌曲、歌手、专辑'),
-        matching: find.byType(Opacity),
-      ).first,
-    );
-    expect(restoredOpacity.opacity, 1.0);
   });
 
   testWidgets('点击其他顶部 tab 只切换不刷新推荐流', (tester) async {
@@ -722,21 +675,21 @@ void main() {
     await pumpAppShell(tester, size: const Size(1000, 800));
     expect(find.byType(NavigationRail), findsOneWidget);
 
-    // 缩到 720 以下回到竖屏：HomePage 从「分区标题 + PageView」重构为
-    // 「Stack + 吸顶头」。若 PageView 子树被销毁重建，三个 _tabControllers
-    // 会在同一帧内短暂附着新旧两套 CustomScrollView（旧视图帧末才卸载），
-    // 任何 .position/.offset 读取都会命中
-    // '_positions.length == 1' 断言（Windows 自由拉伸窗口必现路径）。
+    // 缩到 600 以下回到 compact：导航从 Rail 换成悬浮底栏，且 PageView
+    // 子树不能被销毁重建（否则 _tabControllers 会在同一帧短暂附着新旧两套
+    // CustomScrollView，读 .position 直接命中断言）。
     tester.view.physicalSize = const Size(400, 800);
     await tester.pumpAndSettle();
     expect(find.byType(NavigationRail), findsNothing);
-    expect(find.byType(HomeCapsuleTabBar), findsOneWidget);
+    expect(find.byType(M3FloatingNavBar), findsOneWidget);
+    expect(find.byKey(const Key('home_tabs_page_view')), findsOneWidget);
 
     // 再拉回平板形态，同样不允许重挂。
     tester.view.physicalSize = const Size(1000, 800);
     await tester.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(HomeCapsuleTabBar), findsNothing);
+    expect(find.byType(M3FloatingNavBar), findsNothing);
+    expect(find.byKey(const Key('home_tabs_page_view')), findsOneWidget);
   });
 
   testWidgets('从排行榜切到「我的」不被弹回首页，回来仍停留在排行榜', (tester) async {
@@ -747,7 +700,7 @@ void main() {
     // 排行榜页懒挂载：等首个网络帧把 RankPage 建出来再取滚动位置。
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
-    expect(find.text('搜索歌曲、歌手、专辑'), findsOneWidget);
+    expect(find.text('你所寻找的……'), findsOneWidget);
 
     // 切到「我的」：修复前 HomePage.sectionIndex 会从 1 塌缩为 0，
     // didUpdateWidget 触发 animateToPage(0)，动画途中 onPageChanged(0)
@@ -756,12 +709,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // 首页应保持退场（折叠头搜索框不可见），停留在我页面。
-    expect(find.text('搜索歌曲、歌手、专辑'), findsNothing);
+    expect(find.text('你所寻找的……'), findsNothing);
 
     // 单击「首页」返回：应恢复到排行榜子 tab，而非重置为推荐。
     await tester.tap(navDestination('推荐'));
     await tester.pumpAndSettle();
-    expect(find.text('搜索歌曲、歌手、专辑'), findsOneWidget);
+    expect(find.text('你所寻找的……'), findsOneWidget);
     // 首页保持在排行榜分区：PageView 的 sectionIndex 由壳层透传，切回后
     // 不应被重置为推荐。断言 M3 顶栏标题（_m3SectionTitle）显示为排行榜。
     expect(find.text('排行榜'), findsWidgets);
