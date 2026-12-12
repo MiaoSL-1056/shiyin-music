@@ -32,7 +32,7 @@ class M3FloatingNavBar extends StatefulWidget {
   /// 拖动/长按中回调 true（用于隐藏搜索框等联动）。
   final ValueChanged<bool>? onDragStateChanged;
 
-  static const double height = 64;
+  static const double height = 68;
   static const double containerRadius = 32;
   static const double horizontalInset = 24;
 
@@ -150,11 +150,13 @@ class _M3FloatingNavBarState extends State<M3FloatingNavBar> {
                       ),
                       border: Border.all(color: scheme.primary, width: 3),
                     ),
-                    padding: const EdgeInsets.all(3),
+                    // 描边与选中胶囊之间留出白色间隙（图二：蓝色胶囊
+                    // 内嵌在白色胶囊里，四周一圈白边）。
+                    padding: const EdgeInsets.all(6),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        // 选中胶囊（无底色容器，只浮这一块）
+                        // 选中胶囊：图二里占整条 2/3，与白底等高。
                         IgnorePointer(
                           child: AnimatedAlign(
                             duration: _slideDuration,
@@ -163,17 +165,13 @@ class _M3FloatingNavBarState extends State<M3FloatingNavBar> {
                                 ? Alignment.centerLeft
                                 : Alignment.centerRight,
                             child: FractionallySizedBox(
-                              // 截图：选中胶囊约占整条 2/3。
-                              widthFactor: .64,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 2,
-                                ),
-                                child: Container(
-                                  height: M3FloatingNavBar.height - 12,
-                                  decoration: BoxDecoration(
-                                    color: scheme.primary,
-                                    borderRadius: BorderRadius.circular(28),
+                              widthFactor: .66,
+                              child: Container(
+                                height: double.infinity,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  borderRadius: BorderRadius.circular(
+                                    M3FloatingNavBar.height / 2,
                                   ),
                                 ),
                               ),
@@ -204,11 +202,21 @@ class _M3FloatingNavBarState extends State<M3FloatingNavBar> {
               },
             ),
           ),
-          const SizedBox(width: 16),
-          M3DiscWithProgress(
-            player: widget.player,
-            onTap: widget.onOpenPlayer,
-            size: M3FloatingNavBar.height,
+          const SizedBox(width: 12),
+          // 图二：右侧圆形唱片，主题色粗描边、内部铺当前封面。
+          Container(
+            width: M3FloatingNavBar.height,
+            height: M3FloatingNavBar.height,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: scheme.primary, width: 3),
+            ),
+            padding: const EdgeInsets.all(3),
+            child: M3DiscWithProgress(
+              player: widget.player,
+              onTap: widget.onOpenPlayer,
+              size: M3FloatingNavBar.height - 12,
+            ),
           ),
         ],
       ),

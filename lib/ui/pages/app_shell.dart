@@ -331,6 +331,8 @@ class _AppShellState extends State<AppShell> {
       children: [
         Positioned.fill(
           child: M3PageSwitcher(
+            // _index 语义：0=我的，1..3=首页分区；children 顺序是
+            // [首页, 我的]，因此「我的」时 index 必须为 1。
             index: _index == 0 ? 1 : 0,
             children: [homePage, libraryPage],
           ),
