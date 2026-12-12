@@ -19,7 +19,6 @@ import 'cloud_drive_page.dart';
 import 'downloaded_songs_page.dart';
 import 'library_section_controller.dart';
 import 'playback_history_page.dart';
-import 'search_page.dart';
 import 'playlist_detail_page.dart';
 import 'settings_page.dart';
 import 'local_songs_page.dart';
@@ -318,17 +317,7 @@ class LibraryPageState extends State<LibraryPage> {
     ];
   }
 
-  void _openSearch() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SearchPage(
-          api: widget.api,
-          auth: widget.auth,
-          player: widget.player,
-        ),
-      ),
-    );
-  }
+
 
   void _openSettings() {
     Navigator.of(context).push(

@@ -23,6 +23,7 @@ class M3HomeScaffold extends StatelessWidget {
     required this.body,
     this.trailing,
     this.onIdentify,
+    this.onSearchWithQuery,
   });
 
   final String title;
@@ -35,6 +36,9 @@ class M3HomeScaffold extends StatelessWidget {
 
   /// 搜索胶囊内的「♫」识曲入口（不支持识曲的平台传 null）。
   final VoidCallback? onIdentify;
+
+  /// 首页胶囊内直接提交的关键词。
+  final ValueChanged<String>? onSearchWithQuery;
 
   static const List<(String, IconData)> _sections = [
     ('推荐', Icons.auto_awesome_outlined),
@@ -56,6 +60,7 @@ class M3HomeScaffold extends StatelessWidget {
               title: title,
               onSearch: onSearch,
               onIdentify: onIdentify,
+              onSearchWithQuery: onSearchWithQuery,
             ),
             if (onSettings != null)
               // 设置入口收紧为页头右上角图标（M3 顶部应用栏动作位）。

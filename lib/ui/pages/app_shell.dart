@@ -12,13 +12,9 @@ import '../../models/startup_page.dart';
 import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
 import '../widgets/car_left_player_panel.dart';
-import '../m3/m3_floating_nav_bar.dart';
-import '../m3/m3_home_search_header.dart';
 import '../m3/m3_navigation.dart';
 import '../player/player_route.dart';
-import '../widgets/artwork.dart';
 import '../widgets/lazy_indexed_stack.dart';
-import '../m3/window_class.dart';
 import '../desktop/desktop_shell.dart';
 import '../keyboard_focus_guard.dart';
 import '../keyboard_shortcuts.dart';
@@ -338,26 +334,8 @@ class _AppShellState extends State<AppShell> {
             children: [homePage, libraryPage],
           ),
         ),
-        // 设计稿：悬浮底栏之上的迷你播放条（封面 + 歌名 + 播放键）。
-        // 仅 compact 形态（<600dp）显示；宽屏形态由 Rail 底部承担。
-        if (MediaQuery.sizeOf(context).width < M3WindowClass.compactMax)
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: M3FloatingNavBar.height + 16 + MediaQuery.paddingOf(context).bottom + 8,
-            child: M3FloatingPlayerBar(
-              title: widget.player.currentSong?.title ?? '还没有在播放的歌曲',
-              subtitle: widget.player.currentSong?.artist ?? '去挑一首喜欢的歌吧',
-              isPlaying: widget.player.isPlaying,
-              leading: _PlayerBarCover(player: widget.player, auth: widget.auth),
-              onTap: () => PlayerPageRoute.open(
-                context,
-                player: widget.player,
-                auth: widget.auth,
-              ),
-              onPlayPause: widget.player.togglePlay,
-            ),
-          ),
+        // 播放入口只保留右下角圆形唱片按钮（见 M3FloatingNavBar），
+        // 底栏上方不再叠迷你播放条。
         // 搜索入口在 compact 形态由各页面顶部的 M3 SearchBar 承担；
         // 宽屏形态由 NavigationRail 顶部按钮承担。
       ],
@@ -752,27 +730,4 @@ class _VolumeUpIntent extends Intent {
 
 class _VolumeDownIntent extends Intent {
   const _VolumeDownIntent();
-}
-
-
-/// 迷你播放条左侧封面（复用 Artwork 组件，45 显示尺寸）。
-class _PlayerBarCover extends StatelessWidget {
-  const _PlayerBarCover({required this.player, required this.auth});
-
-  final PlayerController player;
-  final AuthController auth;
-
-  @override
-  Widget build(BuildContext context) {
-    final song = player.currentSong;
-    final scheme = Theme.of(context).colorScheme;
-    return ClipOval(
-      child: song == null || song.coverUrl == null
-          ? ColoredBox(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: Icon(Icons.music_note, color: scheme.primary),
-            )
-          : Artwork(url: song.coverUrl, size: 44, borderRadius: 22),
-    );
-  }
 }

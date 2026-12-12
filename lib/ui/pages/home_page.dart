@@ -2257,6 +2257,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
           onSettings: _openSettings,
           // 设计稿搜索胶囊里的「♫」：支持识曲的平台才渲染入口。
           onIdentify: IdentifyService.isSupported ? _openIdentify : null,
+          onSearchWithQuery: _openSearch,
           body: safeContent,
         );
       },
@@ -2290,13 +2291,17 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
     );
   }
 
-  void _openSearch() {
+  /// 打开搜索页。首页胶囊里直接输入了关键词时带上 [initialQuery]，
+  /// 结果页会立即按该词搜索。
+  void _openSearch([String? initialQuery]) {
+    final query = initialQuery?.trim();
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => SearchPage(
           api: widget.api,
           auth: widget.auth,
           player: widget.player,
+          initialQuery: (query == null || query.isEmpty) ? null : query,
         ),
       ),
     );
