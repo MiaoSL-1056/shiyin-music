@@ -1,7 +1,7 @@
 class AppConfig {
   const AppConfig._();
 
-  static const appName = '时音';
+  static const appName = 'KGGGB';
   static const appVersion = '3.0.27';
 
   /// 版本码口径：major*1000000 + minor*1000 + patch（见 models/app_version.dart

@@ -380,19 +380,30 @@ class _Fallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            colorScheme.primary.withValues(alpha: .88),
-            const Color(0xFF70D6FF),
-            colorScheme.secondary.withValues(alpha: .72),
-          ],
-        ),
-      ),
-      child: Icon(icon, color: Colors.white, size: 28),
+    // 无封面默认图：改用 M3 语义色阶（不再写死 0xFF70D6FF 蓝），
+    // 并按可用尺寸放大音符（原来固定 28，小卡片里显得很空）。
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final side = constraints.biggest.shortestSide;
+        final iconSize = side.isFinite ? (side * .46).clamp(24.0, 96.0) : 40.0;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                colorScheme.primaryContainer,
+                colorScheme.secondaryContainer,
+              ],
+            ),
+          ),
+          child: Icon(
+            icon,
+            color: colorScheme.onPrimaryContainer.withValues(alpha: .75),
+            size: iconSize,
+          ),
+        );
+      },
     );
   }
 }

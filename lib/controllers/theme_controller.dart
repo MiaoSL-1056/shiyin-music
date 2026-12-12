@@ -151,7 +151,7 @@ class ThemeController extends ChangeNotifier {
   ];
 
   /// 项目默认种子色（新 Logo 金）。
-  static const defaultSeedColor = Color(0xFFF6A200);
+  static const defaultSeedColor = Color(0xFF6750A4);
 
   Color _seedColor = defaultSeedColor;
   ThemeMode _themeMode = ThemeMode.system;

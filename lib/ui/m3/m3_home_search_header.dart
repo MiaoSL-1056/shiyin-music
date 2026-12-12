@@ -96,34 +96,44 @@ class M3SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (currentChild, previousChildren) => Stack(
-        alignment: Alignment.centerLeft,
-        children: [...previousChildren, if (currentChild != null) currentChild],
-      ),
-      transitionBuilder: (child, animation) {
-        final isIncoming = child.key == ValueKey(title);
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset(0, isIncoming ? .28 : -.28),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
+    // 重做：原来的「12dp 上下位移」观感生硬。现在改为
+    // 交叉淡入淡出 + 6dp 轻上浮（160ms），并固定行高，避免切换时
+    // 布局跳动（之前标题块高度随文字基线变化，看起来"卡"）。
+    return SizedBox(
+      height: 40,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 160),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.centerLeft,
+          children: [...previousChildren, if (currentChild != null) currentChild],
+        ),
+        transitionBuilder: (child, animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, .08),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          );
+        },
+        child: Align(
+          key: ValueKey(title),
+          alignment: Alignment.centerLeft,
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.headlineMedium?.copyWith(
+              fontSize: 30,
+              fontWeight: FontWeight.w500,
+              color: scheme.onSurface,
+            ),
           ),
-        );
-      },
-      child: Text(
-        title,
-        key: ValueKey(title),
-        style: textTheme.headlineMedium?.copyWith(
-          fontSize: 30,
-          fontWeight: FontWeight.w500,
-          color: scheme.onSurface,
         ),
       ),
     );

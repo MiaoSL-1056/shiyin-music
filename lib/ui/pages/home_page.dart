@@ -34,7 +34,6 @@ import '../widgets/song_action_sheets.dart' show toggleLikeWithFeedback;
 import '../widgets/swr_section_state.dart';
 import '../widgets/toast.dart';
 import '../player/song_tap_handler.dart';
-import 'artist_detail_page.dart';
 import 'playlist_detail_page.dart';
 import '../../controllers/theme_controller.dart';
 import '../../controllers/download_controller.dart';
@@ -1617,23 +1616,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
     widget.player.playSong(song, queue: List<Song>.of(queue));
   }
 
-  void _openArtist(Song song) {
-    final artist = song.artists.firstWhere(
-      (a) => a.name.isNotEmpty,
-      orElse: () => const ArtistRef(id: '', name: ''),
-    );
-    if (artist.name.isEmpty) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ArtistDetailPage(
-          api: widget.api,
-          auth: widget.auth,
-          artist: artist,
-          player: widget.player,
-        ),
-      ),
-    );
-  }
+
 
   void _openSettings() {
     Navigator.of(context).push(
@@ -1936,8 +1919,9 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                       ),
                     SliverToBoxAdapter(
                       child: Padding(
+                        // 上移：去掉顶部 12 的留白，直接贴住页签区。
                         padding:
-                            const EdgeInsets.fromLTRB(18, 12, 18, 16),
+                            const EdgeInsets.fromLTRB(18, 4, 18, 16),
                         // 平板形态限宽：猜你喜欢是全宽单行卡，千像素宽的
                         // 内容区里会被拉成失衡长条，收到 620 内保持卡片
                         // 比例、靠左与后续网格对齐。
@@ -1961,22 +1945,6 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                           ),
                         ),
                       ),
-                    ),
-                    // 桌面宽窗：本体直接输出懒构建 sliver 组（SliverGrid 只
-                    // 构建滚动可见的行，见 _SongSection.asSlivers）；移动端
-                    // 由本体自行包 SliverToBoxAdapter，观感不变。
-                    _SongSection(
-                      key: ValueKey('song_section_$railResetEpoch'),
-                      asSlivers: true,
-                      title: '大家都在听',
-                      songs: data.daily.songs,
-                      onPlay: _playSong,
-                      isLiked: (song) => widget.auth.isLiked(song),
-                      onLikeTap: (song) =>
-                          toggleLikeWithFeedback(widget.auth, song),
-                      auth: widget.auth,
-                      player: widget.player,
-                      onViewArtist: _openArtist,
                     ),
                     // 首页「推荐歌曲」6 组：紧邻「大家都在听」下方（上游
                     // f230444 同位置）。空数据不挂，避免空 sliver 混入。
@@ -2149,18 +2117,6 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                       visible: _sectionIndex == 0,
                       child: Column(
                         children: [
-                          _SongSection(
-                            key: ValueKey('car_song_section_$railResetEpoch'),
-                            title: '大家都在听',
-                            songs: data.daily.songs,
-                            onPlay: _playSong,
-                            isLiked: (song) => widget.auth.isLiked(song),
-                            onLikeTap: (song) =>
-                                toggleLikeWithFeedback(widget.auth, song),
-                            auth: widget.auth,
-                            player: widget.player,
-                            onViewArtist: _openArtist,
-                          ),
                           // 首页「推荐歌曲」6 组（车机 Column 形态）：
                           // 与移动端同位置，紧跟「大家都在听」。
                           if (data.recommendedSongCards.isNotEmpty)
@@ -2556,42 +2512,31 @@ class _FeatureCard extends StatelessWidget {
     final isLandscape = size.width > size.height;
     final isCarMode = isLandscape && ThemeController.instance.carModeEnabled;
 
-    final imageSize = isCarMode ? 82.0 : 64.0;
-    final playSize = isCarMode ? 46.0 : 36.0;
-    final playIconSize = isCarMode ? 26.0 : 20.0;
+    final imageSize = isCarMode ? 96.0 : 80.0;
+    final playSize = isCarMode ? 52.0 : 46.0;
+    final playIconSize = isCarMode ? 28.0 : 24.0;
     final gap = isCarMode ? 14.0 : 10.0;
     final titleGap = isCarMode ? 7.0 : 6.0;
     final hintGap = isCarMode ? 4.0 : 3.0;
     final tagHPadding = isCarMode ? 9.0 : 7.0;
     final tagVPadding = isCarMode ? 4.5 : 3.0;
-    final tagFontSize = isCarMode ? 13.5 : 11.0;
-    final titleFontSize = isCarMode ? 17.5 : 13.0;
-    final hintFontSize = isCarMode ? 13.0 : 11.0;
-    final cardPadding = isCarMode ? const EdgeInsets.all(13) : const EdgeInsets.all(10);
+    final tagFontSize = isCarMode ? 14.0 : 12.0;
+    final titleFontSize = isCarMode ? 19.0 : 16.0;
+    final hintFontSize = isCarMode ? 14.0 : 12.5;
+    final cardPadding = isCarMode ? const EdgeInsets.all(16) : const EdgeInsets.all(14);
 
     return Container(
+      // M3 大卡片：surfaceContainerHigh 底 + 28 圆角（shape scale 最大档），
+      // 不再用白底细描边 + 阴影（层级改用色阶表达）。
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: .06) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: .10)
-              : Colors.white.withValues(alpha: .92),
-          width: 1.1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? .18 : .06),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(28),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(28),
           onTap: loading ? null : onTap,
           mouseCursor: SystemMouseCursors.click,
           child: Padding(
@@ -4336,7 +4281,7 @@ class _RadioHeroCard extends StatelessWidget {
     final subtitleGap = isCarMode ? 4.0 : 3.0;
     final tagHPadding = isCarMode ? 9.0 : 7.0;
     final tagVPadding = isCarMode ? 4.5 : 3.0;
-    final tagFontSize = isCarMode ? 13.5 : 11.0;
+    final tagFontSize = isCarMode ? 14.0 : 12.0;
     final titleFontSize = isCarMode ? 18.0 : 15.0;
     final subtitleFontSize = isCarMode ? 14.0 : 12.0;
 

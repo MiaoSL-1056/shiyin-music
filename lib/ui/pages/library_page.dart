@@ -926,7 +926,7 @@ class _LibraryQuickGrid extends StatelessWidget {
                 icon: Icons.favorite_rounded,
                 title: '收藏',
                 subtitle: '${auth.likedCount} 首',
-                gradientColors: const [Color(0xFFFF85A1), Color(0xFFFF3366)],
+                gradientColors: null,
                 onTap: onOpenLiked,
               ),
             ),
@@ -936,7 +936,7 @@ class _LibraryQuickGrid extends StatelessWidget {
                 icon: Icons.access_time_filled_rounded,
                 title: '最近',
                 subtitle: '播放历史',
-                gradientColors: const [Color(0xFF70B9FE), Color(0xFF2C7BF6)],
+                gradientColors: null,
                 onTap: onOpenRecent,
               ),
             ),
@@ -959,7 +959,7 @@ class _LibraryQuickGrid extends StatelessWidget {
                   icon: Icons.computer_rounded,
                   title: '本地',
                   subtitle: '${localMusic.songs.length} 首',
-                  gradientColors: const [Color(0xFF67E3C8), Color(0xFF00BFA5)],
+                  gradientColors: null,
                   onTap: onOpenLocal,
                 ),
               ),
@@ -973,7 +973,7 @@ class _LibraryQuickGrid extends StatelessWidget {
                   icon: Icons.download_done_rounded,
                   title: '已下载',
                   subtitle: '${downloads.downloadedSongs.length} 首',
-                  gradientColors: const [Color(0xFF81D4FA), Color(0xFF0288D1)],
+                  gradientColors: null,
                   onTap: onOpenDownloads,
                 ),
               ),
@@ -986,7 +986,7 @@ class _LibraryQuickGrid extends StatelessWidget {
                   icon: Icons.cloud_rounded,
                   title: '云盘',
                   subtitle: '云端音乐',
-                  gradientColors: const [Color(0xFF68B0FB), Color(0xFF3378FF)],
+                  gradientColors: null,
                   onTap: onOpenCloud,
                 ),
               ),
@@ -1011,7 +1011,9 @@ class _QuickHubTile extends StatefulWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final List<Color> gradientColors;
+  /// 旧的多色渐变已取消（图标颜色「归一」）：统一由主题的
+  /// secondaryContainer / onSecondaryContainer 承担。
+  final List<Color>? gradientColors;
   final VoidCallback? onTap;
 
   /// 三列紧凑形态（issue #45）：图标在上、文字在下。
@@ -1032,21 +1034,14 @@ class _QuickHubTileState extends State<_QuickHubTile> {
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
-    final primaryColor = widget.gradientColors.last;
-    final cardBgColor = isDark
-        ? (_isHovered
-            ? Colors.white.withValues(alpha: .10)
-            : Colors.white.withValues(alpha: .06))
-        : (_isHovered
-            ? Colors.white
-            : Colors.white.withValues(alpha: .85));
-    final cardBorderColor = isDark
-        ? (_isHovered
-            ? Colors.white.withValues(alpha: .24)
-            : Colors.white.withValues(alpha: .12))
-        : (_isHovered
-            ? primaryColor.withValues(alpha: .35)
-            : Colors.white.withValues(alpha: .92));
+    final primaryColor = colorScheme.onSecondaryContainer;
+    // 归一：卡片底色走主题色阶（悬停升一级），不再用写死的白/黑透明。
+    final cardBgColor = _isHovered
+        ? colorScheme.surfaceContainerHighest
+        : colorScheme.surfaceContainerLow;
+    final cardBorderColor = _isHovered
+        ? colorScheme.outline
+        : colorScheme.outlineVariant;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -1132,16 +1127,15 @@ class _QuickHubTileState extends State<_QuickHubTile> {
     required double iconSize,
     required bool isDark,
     required Color primaryColor,
+    required ColorScheme colorScheme,
   }) {
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: widget.gradientColors,
-        ),
+        // 归一：不再每格一个饱和渐变，统一 secondaryContainer 底 +
+        // onSecondaryContainer 图标色（深浅色主题自动一致）。
+        color: colorScheme.secondaryContainer,
         borderRadius: BorderRadius.circular(radius),
         boxShadow: [
           BoxShadow(
@@ -1155,7 +1149,11 @@ class _QuickHubTileState extends State<_QuickHubTile> {
           ),
         ],
       ),
-      child: Icon(widget.icon, color: Colors.white, size: iconSize),
+      child: Icon(
+        widget.icon,
+        color: colorScheme.onSecondaryContainer,
+        size: iconSize,
+      ),
     );
   }
 
@@ -1173,6 +1171,7 @@ class _QuickHubTileState extends State<_QuickHubTile> {
           iconSize: 22,
           isDark: isDark,
           primaryColor: primaryColor,
+          colorScheme: colorScheme,
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -1224,6 +1223,7 @@ class _QuickHubTileState extends State<_QuickHubTile> {
           iconSize: 18,
           isDark: isDark,
           primaryColor: primaryColor,
+          colorScheme: colorScheme,
         ),
         const SizedBox(height: 6),
         Text(

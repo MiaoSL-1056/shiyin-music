@@ -11,18 +11,98 @@ import 'package:material_color_utilities/material_color_utilities.dart';
 /// 不引入 `dynamic_color`：它 2.1.0 起依赖 `material_ui` 新包，与本仓库
 /// 仍在用的 `flutter/material.dart` 版本线冲突（见交付文档「依赖说明」）。
 abstract final class MonetColor {
-  /// M3 默认种子色（品牌主色候选，不是直接用色）。
-  static const Color fallbackSeed = Color(0xFF006493);
+  /// 品牌默认种子色：沿用 Material 3 官方示例色板（Material Theme
+  /// Builder 默认的 `#6750A4` 紫色系），而不是自拟色。
+  static const Color fallbackSeed = Color(0xFF6750A4);
+
+  /// 莫奈取色（MD3 `SchemeTonalSpot`）生成的整套角色色板，值取自
+  /// Material Theme Builder 的默认输出（Light / Dark）。
+  ///
+  /// 用途：当图片取色失败或需要「官方基准」时直接使用，保证任何设备上
+  /// 都得到与 Google 设计规范一致的 M3 配色。
+  static const Map<String, int> monaiLight = <String, int>{
+    'primary': 0xFF6750A4,
+    'onPrimary': 0xFFFFFFFF,
+    'primaryContainer': 0xFFEADDFF,
+    'onPrimaryContainer': 0xFF21005D,
+    'secondary': 0xFF625B71,
+    'onSecondary': 0xFFFFFFFF,
+    'secondaryContainer': 0xFFE8DEF8,
+    'onSecondaryContainer': 0xFF1D192B,
+    'tertiary': 0xFF7D5260,
+    'onTertiary': 0xFFFFFFFF,
+    'tertiaryContainer': 0xFFFFD8E4,
+    'onTertiaryContainer': 0xFF31111D,
+    'error': 0xFFB3261E,
+    'onError': 0xFFFFFFFF,
+    'surface': 0xFFFFFBFE,
+    'onSurface': 0xFF1C1B1F,
+    'surfaceVariant': 0xFFE7E0EC,
+    'onSurfaceVariant': 0xFF49454F,
+    'outline': 0xFF79747E,
+    'outlineVariant': 0xFFCAC4D0,
+  };
+
+  static const Map<String, int> monaiDark = <String, int>{
+    'primary': 0xFFD0BCFF,
+    'onPrimary': 0xFF381E72,
+    'primaryContainer': 0xFF4F378B,
+    'onPrimaryContainer': 0xFFEADDFF,
+    'secondary': 0xFFCCC2DC,
+    'onSecondary': 0xFF332D41,
+    'secondaryContainer': 0xFF4A4458,
+    'onSecondaryContainer': 0xFFE8DEF8,
+    'tertiary': 0xFFEFB8C8,
+    'onTertiary': 0xFF492532,
+    'tertiaryContainer': 0xFF633B48,
+    'onTertiaryContainer': 0xFFFFD8E4,
+    'error': 0xFFF2B8B5,
+    'onError': 0xFF601410,
+    'surface': 0xFF1C1B1F,
+    'onSurface': 0xFFE6E1E5,
+    'surfaceVariant': 0xFF49454F,
+    'onSurfaceVariant': 0xFFCAC4D0,
+    'outline': 0xFF938F99,
+    'outlineVariant': 0xFF49454F,
+  };
+
+  /// 由官方色板直接构造 ColorScheme（不经种子生成，数值与 Google 一致）。
+  static ColorScheme officialScheme(Brightness brightness) {
+    final m = brightness == Brightness.dark ? monaiDark : monaiLight;
+    Color c(String k) => Color(m[k]!);
+    return ColorScheme(
+      brightness: brightness,
+      primary: c('primary'),
+      onPrimary: c('onPrimary'),
+      primaryContainer: c('primaryContainer'),
+      onPrimaryContainer: c('onPrimaryContainer'),
+      secondary: c('secondary'),
+      onSecondary: c('onSecondary'),
+      secondaryContainer: c('secondaryContainer'),
+      onSecondaryContainer: c('onSecondaryContainer'),
+      tertiary: c('tertiary'),
+      onTertiary: c('onTertiary'),
+      tertiaryContainer: c('tertiaryContainer'),
+      onTertiaryContainer: c('onTertiaryContainer'),
+      error: c('error'),
+      onError: c('onError'),
+      surface: c('surface'),
+      onSurface: c('onSurface'),
+      surfaceContainerHighest: c('surfaceVariant'),
+      onSurfaceVariant: c('onSurfaceVariant'),
+      outline: c('outline'),
+      outlineVariant: c('outlineVariant'),
+    );
+  }
 
   /// 用一个种子色生成完整 M3 ColorScheme。
   ///
-  /// [brightness] 决定色板亮度；[variant] 控制色板生成风格，
-  /// 默认 [DynamicSchemeVariant.content]（与 Android 12 Monet 的
-  /// 「取色保真」一致）。
+  /// [brightness] 决定色板亮度；[variant] 默认 `tonalSpot`——这正是
+  /// Android 12+ 系统取色（Monet）使用的算法，保证与系统莫奈一致。
   static ColorScheme schemeFromSeed(
     Color seed, {
     Brightness brightness = Brightness.light,
-    DynamicSchemeVariant variant = DynamicSchemeVariant.content,
+    DynamicSchemeVariant variant = DynamicSchemeVariant.tonalSpot,
     double contrastLevel = 0.0,
   }) {
     return ColorScheme.fromSeed(

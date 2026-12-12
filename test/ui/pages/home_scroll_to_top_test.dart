@@ -548,7 +548,7 @@ void main() {
     // 回到推荐页并下滑
     await tester.tap(sectionSegment(0));
     await tester.pumpAndSettle();
-    await tester.drag(find.text('大家都在听'), const Offset(0, -300));
+    await tester.drag(find.text('推荐歌单'), const Offset(0, -300));
     await tester.pumpAndSettle();
 
     // 单击本页顶部 tab「推荐」触发刷新
@@ -567,11 +567,11 @@ void main() {
     await pumpAppShell(tester);
 
     // 推荐页下滑收起顶栏。
-    await tester.drag(find.text('大家都在听'), const Offset(0, -500));
+    await tester.drag(find.text('推荐歌单'), const Offset(0, -500));
     await tester.pumpAndSettle();
     final deep = nearestScrollableOf(
       tester,
-      find.text('大家都在听'),
+      find.text('推荐歌单'),
     ).position.pixels;
     expect(deep, greaterThan(100));
 
@@ -589,7 +589,7 @@ void main() {
     await tester.dragFrom(const Offset(80, 300), const Offset(600, 0));
     await tester.pumpAndSettle();
     expect(
-      nearestScrollableOf(tester, find.text('大家都在听')).position.pixels,
+      nearestScrollableOf(tester, find.text('推荐歌单')).position.pixels,
       deep,
     );
 
@@ -598,11 +598,11 @@ void main() {
     await tester.tap(sectionSegment(0));
     await tester.pumpAndSettle();
     expect(
-      nearestScrollableOf(tester, find.text('大家都在听')).position.pixels,
+      nearestScrollableOf(tester, find.text('推荐歌单')).position.pixels,
       lessThan(1.0),
     );
     // M3 顶栏高度固定，不再有「展开搜索框」；回顶后推荐页标题重新可见。
-    expect(find.text('大家都在听').first, findsOneWidget);
+    expect(find.text('推荐歌单').first, findsOneWidget);
   });
 
   testWidgets('两次点击间隔超过 350ms 时不触发刷新', (tester) async {
@@ -654,7 +654,7 @@ void main() {
     expect(find.text('搜索'), findsWidgets);
     // 内容区不再渲染胶囊 tab，导航完全收敛到侧栏。
     expect(find.byType(HomeCapsuleTabBar), findsNothing);
-    expect(find.text('大家都在听'), findsOneWidget);
+    expect(find.text('推荐歌单'), findsOneWidget);
   });
 
   testWidgets('平板侧栏点「电台」直接驱动首页切到电台分区', (tester) async {
@@ -747,7 +747,7 @@ void main() {
     );
 
     // 推荐页下滑收起顶栏。
-    await tester.drag(find.text('大家都在听'), const Offset(0, -500));
+    await tester.drag(find.text('推荐歌单'), const Offset(0, -500));
     await tester.pumpAndSettle();
 
     // 首次切到电台（推荐 0 → 电台 2，跨过排行榜且电台页首访懒加载）：
