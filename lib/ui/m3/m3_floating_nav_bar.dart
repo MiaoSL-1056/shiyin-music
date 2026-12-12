@@ -140,8 +140,17 @@ class _M3FloatingNavBarState extends State<M3FloatingNavBar> {
                         : touched;
                     widget.onSelected(target);
                   },
-                  child: SizedBox(
-                    height: M3FloatingNavBar.height,
+                  child: Container(
+                    // 截图形状：白色胶囊 + 主题色粗描边（底栏本体再次「有底」，
+                    // 但仍是悬浮在内容之上、不占布局高度）。
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(
+                        M3FloatingNavBar.height / 2,
+                      ),
+                      border: Border.all(color: scheme.primary, width: 3),
+                    ),
+                    padding: const EdgeInsets.all(3),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
@@ -154,13 +163,14 @@ class _M3FloatingNavBarState extends State<M3FloatingNavBar> {
                                 ? Alignment.centerLeft
                                 : Alignment.centerRight,
                             child: FractionallySizedBox(
-                              widthFactor: .5,
+                              // 截图：选中胶囊约占整条 2/3。
+                              widthFactor: .64,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 2,
                                 ),
                                 child: Container(
-                                  height: M3FloatingNavBar.height - 8,
+                                  height: M3FloatingNavBar.height - 12,
                                   decoration: BoxDecoration(
                                     color: scheme.primary,
                                     borderRadius: BorderRadius.circular(28),
@@ -250,7 +260,7 @@ class _NavItem extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 24, color: fg),
+              Icon(icon, size: 26, color: fg),
               AnimatedSize(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,

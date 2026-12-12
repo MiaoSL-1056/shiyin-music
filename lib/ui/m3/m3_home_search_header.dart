@@ -47,7 +47,7 @@ class M3HomeSearchHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       // 与「我的」页同一组边距：左 20、上 40、右 8、下 12。
-      padding: const EdgeInsets.fromLTRB(20, 40, 8, 12),
+      padding: const EdgeInsets.fromLTRB(16, 24, 8, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

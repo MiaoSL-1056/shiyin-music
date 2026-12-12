@@ -115,20 +115,26 @@ class _BarLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 底栏走 Stack 浮层而不是 bottomNavigationBar：
+    // 后者会占满整条宽度的矩形并拦截触摸，把页签、列表上半部分都点不到
+    // （「我的」页点不动就是这个原因）。这里只让胶囊本体接收指针，
+    // 其余区域透传给内容。
     return Scaffold(
-      // extendBody：内容延伸到悬浮底栏之下，底栏浮在内容之上。
-      extendBody: true,
-      body: body,
-      bottomNavigationBar: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.paddingOf(context).bottom > 0 ? 0 : 4,
-        ),
-        child: M3FloatingNavBar(
-          selectedIndex: selectedIndex,
-          onSelected: onDestinationSelected,
-          player: player,
-          onOpenPlayer: onOpenPlayer,
-        ),
+      body: Stack(
+        children: [
+          Positioned.fill(child: body),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: M3FloatingNavBar(
+              selectedIndex: selectedIndex,
+              onSelected: onDestinationSelected,
+              player: player,
+              onOpenPlayer: onOpenPlayer,
+            ),
+          ),
+        ],
       ),
     );
   }

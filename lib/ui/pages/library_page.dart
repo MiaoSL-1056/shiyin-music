@@ -553,7 +553,7 @@ class LibraryPageState extends State<LibraryPage> {
           children: [
             // 设计稿我的页：[50,49] 标题「我的」30px / w500 / onSurface。
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 40, 8, 12),
+              padding: const EdgeInsets.fromLTRB(16, 24, 8, 12),
               // 与首页一致：大标题在左，设置按钮固定在行尾右侧。
               child: Row(
                 children: [
@@ -1068,9 +1068,10 @@ class _QuickHubTileState extends State<_QuickHubTile> {
                 // 「特大」(1.2) 实测溢出 3.2px，车机模式补档后同样会撞上。
                 // 42 × 字号 + 20 内边距在 1.0 时仍取 68，字号变大才真正长高。
                 // 紧凑形态多一个图标行，基准高度另算（同理随字号增长）。
+                // 高度跟随字号线性增长并留 8dp 余量（曾在大字号/车机下溢出）。
                 height: useCompactLayout
-                    ? math.max(96.0, 52.0 * textScale + 44.0)
-                    : math.max(68.0, 42.0 * textScale + 20.0),
+                    ? math.max(96.0, 56.0 * textScale + 52.0)
+                    : math.max(72.0, 48.0 * textScale + 26.0),
                 padding: useCompactLayout
                     ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
                     : const EdgeInsets.symmetric(

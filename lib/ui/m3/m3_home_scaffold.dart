@@ -57,47 +57,55 @@ class M3HomeScaffold extends StatelessWidget {
       backgroundColor: scheme.surface,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 标题（搜索胶囊已移到首页底部悬浮区，见 M3HomeBottomSearch）。
-            M3HomeSearchHeader(
-              title: title,
-              onSearch: onSearch,
-              onIdentify: onIdentify,
-              onSettings: onSettings,
-              // 不在本页做「首页↔我的」的平移：那由 M3PageSwitcher 负责，
-              // 这里保持分区内部的上下滑。
-              titleAxis: Axis.vertical,
-              onSearchWithQuery: onSearchWithQuery,
-              showSearch: true,
-            ),
-            // M3 一级/二级页签（primary tabs）：横向排列、选中项带
-            // secondaryContainer 胶囊指示器。
-            //
-            // 不用 SegmentedButton：它的「单选且不允许清空」规则会把
-            // 「再次点选当前页签」吞掉（`_handleOnPressed` 里 validChange 为
-            // false 时不回调），而本项目有「点当前分区 = 回顶并刷新」的
-            // 既有交互，必须每次点按都拿到回调。
-            _SectionTabs(
-              sections: _sections,
-              selectedIndex: sectionIndex,
-              onSelected: onSectionSelected,
-            ),
-            if (pinnedUnderTabs != null) pinnedUnderTabs!,
-            Expanded(
-              child: Padding(
-                // 底部让出悬浮底栏（64 + 16）的空间。
-                padding: const EdgeInsets.only(bottom: 80),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1200),
-                    child: body,
-                  ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // 车机横屏等极矮视口：整个头部区可滚动，避免 Column 溢出。
+            final compactHeight = constraints.maxHeight < 420;
+            final header = <Widget>[
+              M3HomeSearchHeader(
+                title: title,
+                onSearch: onSearch,
+                onIdentify: onIdentify,
+                onSettings: onSettings,
+                titleAxis: Axis.vertical,
+                onSearchWithQuery: onSearchWithQuery,
+                showSearch: true,
+              ),
+              _SectionTabs(
+                sections: _sections,
+                selectedIndex: sectionIndex,
+                onSelected: onSectionSelected,
+              ),
+              if (pinnedUnderTabs != null) pinnedUnderTabs!,
+            ];
+            final content = Padding(
+              padding: EdgeInsets.only(bottom: compactHeight ? 72 : 80),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: body,
                 ),
               ),
-            ),
-          ],
+            );
+            if (!compactHeight) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [...header, Expanded(child: content)],
+              );
+            }
+            // 极矮视口（车机横屏）：头部只占必要高度，剩余区域滚动，
+            // 避免标题区把 Column 撑爆（曾溢出 37px）。
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: constraints.maxHeight * .45,
+                  child: SingleChildScrollView(child: Column(children: header)),
+                ),
+                Expanded(child: content),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -126,6 +134,7 @@ class _SectionTabs extends StatelessWidget {
 
   static const _spring = Cubic(0.2, 0.9, 0.3, 1.12);
 
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -149,7 +158,6 @@ class _SectionTabs extends StatelessWidget {
                     label: item.$1,
                     icon: item.$2,
                     selected: i == selectedIndex,
-                    onTap: () => onSelected(i),
                     duration: _spring,
                     scheme: scheme,
                     textTheme: textTheme,
@@ -170,7 +178,6 @@ class _TabChip extends StatefulWidget {
     required this.label,
     required this.icon,
     required this.selected,
-    required this.onTap,
     required this.duration,
     required this.scheme,
     required this.textTheme,
@@ -180,7 +187,6 @@ class _TabChip extends StatefulWidget {
   final String label;
   final IconData icon;
   final bool selected;
-  final VoidCallback onTap;
   final Curve duration;
   final ColorScheme scheme;
   final TextTheme textTheme;
@@ -210,12 +216,12 @@ class _TabChipState extends State<_TabChip>
     final scheme = widget.scheme;
     final textTheme = widget.textTheme;
     final selected = widget.selected;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _press.forward(),
-      onTapUp: (_) => _press.reverse(),
-      onTapCancel: () => _press.reverse(),
-      onTap: widget.onTap,
+    return Listener(
+      // 用 Listener 而非 GestureDetector：Listener 不进手势竞技场，
+      // 不会抢走外层 InkWell 的点击，只负责按压缩放。
+      onPointerDown: (_) => _press.forward(),
+      onPointerUp: (_) => _press.reverse(),
+      onPointerCancel: (_) => _press.reverse(),
       child: AnimatedBuilder(
         animation: _scale,
         builder: (context, child) => Transform.scale(

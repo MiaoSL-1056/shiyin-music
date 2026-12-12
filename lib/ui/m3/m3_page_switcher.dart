@@ -74,8 +74,14 @@ class _M3PageSwitcherState extends State<M3PageSwitcher>
                 height: double.infinity,
                 child: Row(
                   children: [
-                    for (final child in widget.children)
-                      SizedBox(width: width, child: child),
+                    for (var i = 0; i < widget.children.length; i++)
+                      // 未选中的页面虽然被平移到屏外，但仍参与命中测试：
+                      // 必须显式忽略指针，否则屏外页会抢走点击（表现为
+                      // 「我的页点不动」）。切换动画完成为止也锁定输入。
+                      IgnorePointer(
+                        ignoring: i != widget.index,
+                        child: SizedBox(width: width, child: widget.children[i]),
+                      ),
                   ],
                 ),
               ),

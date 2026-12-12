@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../m3/m3_global_search_bar.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey, KeyDownEvent;
 
 import '../../controllers/auth_controller.dart';
@@ -343,10 +345,16 @@ class _SearchPageState extends State<SearchPage> {
     // 刚经历过组词，按「选词」处理。
     // 组词中的 Enter = 选词：不搜索、不改 controller（连 clearComposing 都
     // 不做——那会打断 IME 的选词流程），只清掉快照。
-    if (_lastComposingText.isNotEmpty) {
+    // 只有「文本仍是组词时的拼音原文」才算选词；上屏后文本已变（你好），
+    // 视为正常提交。
+    final current = _controller.text.trim();
+    // 兜底：若提交时仍在组词（controller 尚未被 framework 清理），直接判选词。
+    if (_lastComposingText.isNotEmpty &&
+        current == _lastComposingText.trim()) {
       _lastComposingText = '';
       return;
     }
+    _lastComposingText = '';
     _onSubmit();
   }
 
@@ -359,17 +367,18 @@ class _SearchPageState extends State<SearchPage> {
   /// composing 清成空区间再改 text，所以这里不能只认 [_controller] 的当前值——
   /// 真正的判定看 [TextField] 的 value 历史（[_seedComposingFromEditing]）。
   void _trackComposing() {
-    final composing = isImeComposingActive(_controller.value);
-    if (composing) _lastComposingText = _controller.text;
+    if (isImeComposingActive(_controller.value)) {
+      _lastComposingText = _controller.text;
+    }
+    // 组词结束后不清空快照：提交时用「文本是否仍等于快照」来区分
+    // 选词（拼音未变）与上屏后提交（文本已变成中文）。
   }
 
   /// SearchBar 的 onSubmitted 在 framework 清空 composing 之后才回调，
   /// 因此在 TextField 层用 `onEditingComplete` 取样是唯一可靠时机：
   /// 这里通过 Focus 的按键回调在 Enter 到达输入框前拦一道。
   bool _guardImeEnter() {
-    if (isImeComposingActive(_controller.value)) {
-      _lastComposingText = _controller.text;
-    }
+    // 只做被动取样，不改变状态。
     return false;
   }
 
@@ -474,101 +483,17 @@ class _SearchPageState extends State<SearchPage> {
         // 识曲入口对齐移动端搜索页：搜索胶囊左侧的裸图标按钮（isSupported
         // 闸门：不支持平台不渲染）。与胶囊紧邻表达归属，同时和右侧
         // 「搜索」主按钮拉开距离，避免想点搜索时误触识曲。
-        if (IdentifyService.isSupported) ...[
-          IconButton(
-            tooltip: '听歌识曲',
-            icon: Icon(
-              Icons.graphic_eq_rounded,
-              color: colorScheme.primary,
-            ),
-            onPressed: () => _openIdentify(context),
-          ),
-          const SizedBox(width: 2),
-        ],
+        // 全局统一搜索框（车机/移动端同一实现，不再各写一套）。
         Expanded(
-          child: Container(
-            height: 46,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? colorScheme.surfaceContainerHighest
-                  : colorScheme.surfaceContainerHighest.withValues(alpha: .54),
-              borderRadius: BorderRadius.circular(23),
-              border: Border.all(
-                color: _searchFocused
-                    ? colorScheme.primary.withValues(alpha: .65)
-                    : isDark
-                        ? colorScheme.outlineVariant.withValues(alpha: .85)
-                        : colorScheme.outlineVariant.withValues(alpha: .45),
-                width: _searchFocused ? 1.3 : 1,
-              ),
-            ),
-            child: TextField(
-              controller: _controller,
-              focusNode: _focusNode,
-              textInputAction: TextInputAction.search,
-              onEditingComplete: _handleEditingComplete,
-              onSubmitted: (_) => _onSubmitFromKeyboard(),
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: isDark
-                        ? colorScheme.onSurface.withValues(alpha: .92)
-                        : null,
-                  ),
-              decoration: InputDecoration(
-                filled: false,
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  color: isDark
-                      ? colorScheme.onSurface.withValues(alpha: .92)
-                      : colorScheme.onSurfaceVariant,
-                ),
-                suffixIcon: _controller.text.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(
-                          Icons.close_rounded,
-                          color: isDark
-                              ? colorScheme.onSurface.withValues(alpha: .86)
-                              : null,
-                        ),
-                        onPressed: () {
-                          _controller.clear();
-                          _focusNode.requestFocus();
-                        },
-                      )
-                    : null,
-                hintText: '搜索歌曲，歌手',
-                hintStyle: TextStyle(
-                  color: isDark
-                      ? colorScheme.onSurface.withValues(alpha: .62)
-                      : colorScheme.onSurfaceVariant,
-                ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                errorBorder: InputBorder.none,
-                focusedErrorBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 11),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        // 与左侧胶囊等高（46）的 tonal 药丸按钮：无阴影、与搜索框对齐；
-        // 深色字落在浅色容器上，换任何种子色（尤其浅色金）对比度都不翻车。
-        SizedBox(
-          height: 46,
-          child: FilledButton.tonal(
-            onPressed: _onSubmit,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(23),
-              ),
-            ),
-            child: const Text(
-              '搜索',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
+          child: M3GlobalSearchBar.input(
+            controller: _controller,
+            focusNode: _focusNode,
+            hintText: '搜索歌曲、歌手、专辑、歌单',
+            onSubmitted: (_) => _onSubmitFromKeyboard(),
+            onIdentify: IdentifyService.isSupported
+                ? () => _openIdentify(context)
+                : null,
+            padding: EdgeInsets.zero,
           ),
         ),
       ],
@@ -671,17 +596,11 @@ class _SearchPageState extends State<SearchPage> {
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.arrow_back),
                   ),
-                  if (IdentifyService.isSupported)
-                    IconButton(
-                      tooltip: '听歌识曲',
-                      onPressed: () => _openIdentify(context),
-                      icon: const Icon(Icons.graphic_eq),
-                    ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.only(bottom: 8),
               child: Focus(
                 canRequestFocus: false,
                 skipTraversal: true,
@@ -693,32 +612,17 @@ class _SearchPageState extends State<SearchPage> {
                   }
                   return KeyEventResult.ignored;
                 },
-                child: SearchBar(
-                controller: _controller,
-                focusNode: _focusNode,
-                hintText: '搜索歌曲、歌手、专辑、歌单',
-                // 组词守卫：SearchBar 的 onChanged 在组词期间每次输入都会到达，
-                // 借此记住拼音原文；onSubmitted 时若文本与之相同即判为「选词」。
-                onChanged: (_) => _trackComposing(),
-                leading: const Icon(Icons.search),
-                elevation: const WidgetStatePropertyAll<double>(0),
-                backgroundColor: WidgetStatePropertyAll(
-                  colorScheme.surfaceContainerHigh,
+                // 全局统一搜索框（与首页同一组件，唯一实现）。
+                child: M3GlobalSearchBar.input(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  hintText: '搜索歌曲、歌手、专辑、歌单',
+                  onSubmitted: (_) => _onSubmitFromKeyboard(),
+                  // 识曲入口统一收进搜索框（与首页一致），顶栏不再重复。
+                  onIdentify: IdentifyService.isSupported
+                      ? () => _openIdentify(context)
+                      : null,
                 ),
-                trailing: [
-                  if (_controller.text.isNotEmpty)
-                    IconButton(
-                      tooltip: '清除',
-                      onPressed: () {
-                        _controller.clear();
-                        _onTextChanged();
-                      },
-                      icon: const Icon(Icons.close),
-                    ),
-                ],
-                onSubmitted: (_) => _onSubmitFromKeyboard(),
-                onTap: () => _focusNode.requestFocus(),
-              ),
               ),
             ),
             _SearchTypeBar(

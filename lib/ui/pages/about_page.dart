@@ -94,7 +94,7 @@ class _AboutPageState extends State<AboutPage> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '时光不朽，音乐永恒',
+                  '作者 MiaoSL',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colorScheme.primary,
                     fontWeight: FontWeight.w600,
@@ -102,7 +102,7 @@ class _AboutPageState extends State<AboutPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '专注播放体验的音乐应用，适配手机、车机、平板等多端。',
+                  'Material 3 音乐客户端，适配手机、车机、平板等多端。',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -115,14 +115,12 @@ class _AboutPageState extends State<AboutPage> {
               padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
               child: _InfoSection(
                 children: [
-                  const _InfoRow(label: '应用名称', value: AppConfig.appName),
+                  const _InfoRow(label: '项目名称', value: AppConfig.appName),
+                  const _InfoRow(label: '作者', value: 'MiaoSL'),
                   const _InfoRow(label: '当前版本', value: AppConfig.appVersion),
                   _InfoRow(label: '渲染引擎', value: AppConfig.rendererLabel),
-                  _InfoLinkRow(
-                    label: 'GitHub',
-                    value: 'bamboostrip/shiyin-music',
-                    onTap: () => _openRepository(context),
-                  ),
+                  const _InfoRow(label: '参考项目 1', value: 'KAMusic'),
+                  const _InfoRow(label: '参考项目 2', value: '时音音乐'),
                 ],
               ),
             ),

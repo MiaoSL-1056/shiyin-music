@@ -1,6 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+
+import '../m3/m3_global_search_bar.dart';
 import '../adaptive_layout.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/player_controller.dart';
@@ -505,11 +507,8 @@ class _LocalSongsPageState extends State<LocalSongsPage> {
                 // 搜索栏：与首页/搜索页/歌单内搜索同款胶囊（36 高整圆角）。
                 if (allSongs.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    child: AppSearchField(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: M3GlobalSearchBar.input(
                       controller: _searchController,
                       hintText: '检索本地音乐...',
                       onSubmitted: (_) =>

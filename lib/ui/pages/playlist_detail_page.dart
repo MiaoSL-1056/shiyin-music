@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../m3/m3_global_search_bar.dart';
 import 'package:flutter/services.dart';
 
 import '../../config/app_config.dart';
@@ -1918,7 +1920,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                       title: _isSearching
                           // 与首页/搜索页同款胶囊：同高 36、同圆角、同底色、
                           // 同搜索图标与同提示样式，顶栏搜索不再是裸 TextField。
-                          ? AppSearchField(
+                          ? M3GlobalSearchBar.input(
                               controller: _searchController,
                               autofocus: true,
                               hintText: _isLoadingAllSongs

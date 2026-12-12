@@ -1849,6 +1849,30 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                           visible: showRefreshEqualizer,
                         ),
                       ),
+                    // 猜你喜欢：推荐页首屏第一块内容（随内容滚动），
+                    // 紧接分类栏下方，消除顶部大片空白。
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth:
+                                isDesktop || tabletShell ? 620 : double.infinity,
+                          ),
+                          child: _FeatureShelf(
+                            player: widget.player,
+                            onPersonalFmPlay: _startPersonalFm,
+                            isPersonalFmLoading: _isStartingPersonalFm,
+                            personalFmPreviewSong: _personalFmPreviewSongs.isEmpty
+                                ? null
+                                : _personalFmPreviewSongs.first,
+                            onDailyRecommendTap: data.daily.songs.isEmpty
+                                ? null
+                                : () => _openDailyRecommend(data.daily),
+                          ),
+                        ),
+                      ),
+                    ),
                     // 首页「推荐歌曲」6 组：紧邻「大家都在听」下方（上游
                     // f230444 同位置）。空数据不挂，避免空 sliver 混入。
                     if (data.recommendedSongCards.isNotEmpty)
@@ -1982,11 +2006,15 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                 ? const ClampingScrollPhysics()
                 : const AlwaysScrollableScrollPhysics(),
             slivers: [
+              // 车机内容顶部均衡器（旧头部已移除，刷新反馈在这里承载）。
+              SliverToBoxAdapter(
+                child: RefreshEqualizer(visible: showRefreshEqualizer),
+              ),
               SliverToBoxAdapter(
                 child: _RecommendHeader(
                   auth: widget.auth,
                   sectionIndex: _sectionIndex,
-                  showRefreshEqualizer: showRefreshEqualizer,
+                  showRefreshEqualizer: false,
                   onSectionChanged: (value) {
                     if (value == -1) {
                       widget.onTabSwitch?.call(0); // Switch to My tab
@@ -2086,34 +2114,9 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
         // 纵向下拉到不了它，且只能刷推荐一页，在排行/电台页会刷错页。
         // 桌面/车机无下拉手势：桌面走页头刷新按钮，车机走顶栏点中当前 tab，
         // 反馈都用顶部均衡器动画。
-        // 猜你喜欢：固定在分类页签正下方（不随内容滚动），
-        // 只在推荐分区显示（排行榜/电台有自己的首屏内容）。
-        final featureShelf = _effectiveSection == 0
-            ? Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: isDesktop || tabletShell ? 620 : double.infinity,
-                  ),
-                  child: _FeatureShelf(
-                    player: widget.player,
-                    onPersonalFmPlay: _startPersonalFm,
-                    isPersonalFmLoading: _isStartingPersonalFm,
-                    personalFmPreviewSong: _personalFmPreviewSongs.isEmpty
-                        ? null
-                        : _personalFmPreviewSongs.first,
-                    onDailyRecommendTap:
-                        (data?.daily.songs.isEmpty ?? true)
-                            ? null
-                            : () => _openDailyRecommend(data!.daily),
-                  ),
-                ),
-              )
-            : null;
         return M3HomeScaffold(
           title: _m3SectionTitle(_effectiveSection),
           sectionIndex: _effectiveSection,
-          pinnedUnderTabs: featureShelf,
           onSectionSelected: (i) => _handleSectionTap(i, animatePage: true),
           onSearch: _openSearch,
           onSettings: _openSettings,

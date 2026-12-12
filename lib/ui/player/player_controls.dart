@@ -194,12 +194,15 @@ class _ProgressState extends State<Progress> {
           children: [
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                trackHeight: widget.compact ? 3 : 5,
-                thumbShape: RoundSliderThumbShape(
-                  enabledThumbRadius: widget.compact ? 4 : 5,
+                // Google 风格进度条：无头部圆点，亮/暗两段表达进度。
+                trackHeight: widget.compact ? 4 : 6,
+                thumbShape: const RoundSliderThumbShape(
+                  enabledThumbRadius: 0,
+                  disabledThumbRadius: 0,
                 ),
-                overlayShape: RoundSliderOverlayShape(
-                  overlayRadius: widget.compact ? 10 : 14,
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 0),
+                rangeThumbShape: const RoundRangeSliderThumbShape(
+                  enabledThumbRadius: 0,
                 ),
                 activeTrackColor: widget.bright
                     ? Colors.white.withValues(alpha: .86)
@@ -207,7 +210,7 @@ class _ProgressState extends State<Progress> {
                 inactiveTrackColor: widget.bright
                     ? Colors.white.withValues(alpha: .25)
                     : Theme.of(context).colorScheme.surfaceContainerHighest,
-                thumbColor: Colors.white,
+                thumbColor: Colors.transparent,
                 trackShape: _ClimaxSliderTrackShape(
                   climaxStart: climaxStart,
                   markerColor: widget.bright
@@ -337,8 +340,9 @@ class Controls extends StatelessWidget {
                 constraints.maxWidth >= carNeededWidth
             ? 1.0
             : (constraints.maxWidth / carNeededWidth).clamp(0.0, 1.0);
+        // 全局统一：边缘键 = 48、切歌键 = 64、播放主键 = 80（车机放大 1.5x）。
         final edgeButtonSize =
-            (dense ? 34.0 : (isCar ? 56.0 : (compact ? 40.0 : 44.0))) *
+            (dense ? 34.0 : (isCar ? 64.0 : 48.0)) *
             carFit *
             sideScale;
         final edgeIconSize =
@@ -346,11 +350,11 @@ class Controls extends StatelessWidget {
             carFit *
             sideScale;
         final skipButtonSize =
-            (dense ? 42.0 : (isCar ? 72.0 : (compact ? 50.0 : 56.0))) * carFit;
+            (dense ? 42.0 : (isCar ? 80.0 : 64.0)) * carFit;
         final skipIconSize =
             (dense ? 33.0 : (isCar ? 54.0 : (compact ? 40.0 : 46.0))) * carFit;
         final playButtonSize =
-            (dense ? 58.0 : (isCar ? 96.0 : (compact ? 72.0 : 82.0))) * carFit;
+            (dense ? 58.0 : (isCar ? 104.0 : 80.0)) * carFit;
         final playIconSize =
             (dense ? 46.0 : (isCar ? 72.0 : (compact ? 56.0 : 64.0))) * carFit;
         final gap =

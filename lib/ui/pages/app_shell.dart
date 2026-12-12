@@ -359,13 +359,8 @@ class _AppShellState extends State<AppShell> {
             return;
           }
           _lastDestTapTime = null;
+          // 切回首页不刷新：页面常驻，滚动位置与状态保持。
           _setShellIndex(shellIndex);
-          if (shellIndex == 1) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              final refresh = _homeKey.currentState?.scrollToTopAndRefresh();
-              if (refresh != null) unawaited(refresh);
-            });
-          }
         },
         onOpenPlayer: () => PlayerPageRoute.open(
           context,
