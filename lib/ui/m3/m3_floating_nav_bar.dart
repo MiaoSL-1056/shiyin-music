@@ -33,7 +33,7 @@ class M3FloatingNavBar extends StatelessWidget {
   static const double height = 64;
   static const double containerRadius = 32;
   static const double horizontalInset = 24;
-  static const double borderWidth = 3;
+  static const double borderWidth = 2;
   static const double innerPadding = 3;
 
   @override
