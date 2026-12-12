@@ -1902,7 +1902,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                       child: SizedBox(
                         height: wideShell
                             ? 24
-                            : 88 + MediaQuery.paddingOf(context).bottom,
+                            : 96 + MediaQuery.paddingOf(context).bottom,
                       ),
                     ),
                   ],
@@ -1931,7 +1931,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                       child: SizedBox(
                         height: wideShell
                             ? 24
-                            : 88 + MediaQuery.paddingOf(context).bottom,
+                            : 96 + MediaQuery.paddingOf(context).bottom,
                       ),
                     ),
                   ],
@@ -1959,7 +1959,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                       child: SizedBox(
                         height: wideShell
                             ? 24
-                            : 88 + MediaQuery.paddingOf(context).bottom,
+                            : 96 + MediaQuery.paddingOf(context).bottom,
                       ),
                     ),
                   ],
@@ -2106,7 +2106,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                 child: SizedBox(
                   height: isDesktopFormFactor
                       ? 24
-                      : 88 + MediaQuery.paddingOf(context).bottom,
+                      : 96 + MediaQuery.paddingOf(context).bottom,
                 ),
               ),
             ],

@@ -79,9 +79,10 @@ class M3HomeScaffold extends StatelessWidget {
               if (pinnedUnderTabs != null) pinnedUnderTabs!,
             ];
             final content = Padding(
-              padding: EdgeInsets.only(
-                bottom: 88 + MediaQuery.paddingOf(context).bottom,
-              ),
+              // 不再给内容区留底部空白：内容要延伸到悬浮底栏之下，
+              // 底栏才是真正「浮」在内容上（滚动时内容从它底下穿过）。
+              // 列表末尾的 tail spacer 仍保证最后一项能滚到可视区。
+              padding: EdgeInsets.zero,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1200),
