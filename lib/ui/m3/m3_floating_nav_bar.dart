@@ -167,7 +167,9 @@ class _M3FloatingNavBarState extends State<M3FloatingNavBar> {
                             child: FractionallySizedBox(
                               widthFactor: .66,
                               child: Container(
-                                height: double.infinity,
+                                // 不能写 double.infinity：Stack 内会拿到
+                                // 无限约束，把整条底栏撑爆、错位到屏幕顶部。
+                                height: M3FloatingNavBar.height - 18,
                                 decoration: BoxDecoration(
                                   color: scheme.primary,
                                   borderRadius: BorderRadius.circular(
