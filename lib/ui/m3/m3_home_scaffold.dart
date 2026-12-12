@@ -56,11 +56,13 @@ class M3HomeScaffold extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 标题（搜索胶囊已移到首页底部悬浮区，见 M3HomeBottomSearch）。
             M3HomeSearchHeader(
               title: title,
               onSearch: onSearch,
               onIdentify: onIdentify,
               onSearchWithQuery: onSearchWithQuery,
+              showSearch: false,
             ),
             if (onSettings != null)
               // 设置入口收紧为页头右上角图标（M3 顶部应用栏动作位）。

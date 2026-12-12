@@ -13,6 +13,11 @@ import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
 import '../widgets/car_left_player_panel.dart';
 import '../m3/m3_navigation.dart';
+import '../m3/m3_page_switcher.dart';
+import '../m3/m3_floating_nav_bar.dart';
+import '../m3/m3_home_bottom_search.dart';
+import 'identify_page.dart';
+import '../../services/identify_service.dart';
 import '../player/player_route.dart';
 import '../widgets/lazy_indexed_stack.dart';
 import '../desktop/desktop_shell.dart';
@@ -329,15 +334,27 @@ class _AppShellState extends State<AppShell> {
     final body = Stack(
       children: [
         Positioned.fill(
-          child: IndexedStack(
+          child: M3PageSwitcher(
             index: _index == 0 ? 1 : 0,
             children: [homePage, libraryPage],
           ),
         ),
-        // 播放入口只保留右下角圆形唱片按钮（见 M3FloatingNavBar），
-        // 底栏上方不再叠迷你播放条。
-        // 搜索入口在 compact 形态由各页面顶部的 M3 SearchBar 承担；
-        // 宽屏形态由 NavigationRail 顶部按钮承担。
+        // 搜索胶囊：只在首页出现，浮在悬浮底栏正上方（设计稿 y=672 位）。
+        if (_index >= 1)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: M3FloatingNavBar.height +
+                16 +
+                MediaQuery.paddingOf(context).bottom +
+                48 +
+                12,
+            child: M3HomeBottomSearch(
+              onSearch: _openSearchFromHome,
+              onIdentify:
+                  IdentifyService.isSupported ? _openIdentifyFromHome : null,
+            ),
+          ),
       ],
     );
 
@@ -386,6 +403,36 @@ class _AppShellState extends State<AppShell> {
         ),
         body: body,
         player: widget.player,
+      ),
+    );
+  }
+
+  /// 首页底部搜索胶囊：带关键词进结果页（空词进搜索页）。
+  void _openSearchFromHome(String query) {
+    final keyword = query.trim();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchPage(
+          api: widget.api,
+          auth: widget.auth,
+          player: widget.player,
+          initialQuery: keyword.isEmpty ? null : keyword,
+        ),
+      ),
+    );
+  }
+
+  /// 首页底部搜索胶囊里的识别入口。
+  void _openIdentifyFromHome() {
+    if (!IdentifyService.tryConsumeEntry()) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => IdentifyPage(
+          player: widget.player,
+          auth: widget.auth,
+          musicApi: widget.api,
+        ),
       ),
     );
   }

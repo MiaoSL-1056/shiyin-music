@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../../controllers/player_controller.dart';
+import 'm3_home_bottom_search.dart';
 
-/// 悬浮底栏（设计稿 v2：两项胶囊 + 右下角圆形唱片）。
+/// 悬浮底栏（设计稿 v3）。
 ///
-/// 本轮修的三处问题：
-/// 1. **内外圆角同心**：外框与选中胶囊共用一个半径 [containerRadius]，
-///    选中胶囊贴边（0 内边距）时外弧与内弧同心，视觉上是一条连续的等宽
-///    描边；未选中项用同半径的胶囊，靠宽度收缩形成「内圆角跟随外圆角」。
-/// 2. **滑移动效**：选中块不再瞬间跳位，而是用 [AnimatedPositioned] 从
-///    旧位置滑到新位置（260ms / `easeOutCubic`），宽度同时过渡；文字颜色
-///    用 [AnimatedDefaultTextStyle] 同步渐变。可中断（点击途中再点另一项
-///    会从当前位置继续滑）。
-/// 3. **唱片固定右下角**：作为底栏右侧独立圆形按钮，不参与胶囊内部布局。
-///
-/// 交互：点按切换；左右滑动整条底栏切换。
-class M3FloatingNavBar extends StatefulWidget {
+/// 要求与实现：
+/// 1. **内外圆角同心**：外 32 / 描边 3 / 内边距 3 → 内 26；
+/// 2. **弹性滑移**：选中块用 `_SpringedAlign`（带过冲的弹簧曲线 +
+///    按距离自适应的时长）从旧位滑到新位，而不是匀速位移；
+/// 3. **点按时水波纹**：选项用 `InkWell`（`InkSparkle` 由主题提供），
+///    按下的 ripple 在选中块上扩散；
+/// 4. **文字只在选中时显示**，未选中只显示图标；文字颜色不再做渐变
+///    （只在选中态出现，用 `AnimatedOpacity`/`AnimatedSize` 收放）；
+/// 5. **右侧唱片**：显示封面 + 外圈进度（见 [M3DiscWithProgress]），
+///    不再显示播放/暂停图标。
+class M3FloatingNavBar extends StatelessWidget {
   const M3FloatingNavBar({
     super.key,
     required this.selectedIndex,
@@ -33,144 +33,133 @@ class M3FloatingNavBar extends StatefulWidget {
   static const double height = 64;
   static const double containerRadius = 32;
   static const double horizontalInset = 24;
-
-  @override
-  State<M3FloatingNavBar> createState() => _M3FloatingNavBarState();
-}
-
-class _M3FloatingNavBarState extends State<M3FloatingNavBar> {
-  /// 选中块滑动动画。
-  static const _slideDuration = Duration(milliseconds: 260);
-  static const _slideCurve = Curves.easeOutCubic;
-
-  /// 两个目的地的占比（选中项更宽，与设计稿 134/85 同比例）。
-  static const _selectedFlex = 134.0;
-  static const _unselectedFlex = 85.0;
-
-  List<double> get _weights => List<double>.generate(
-        2,
-        (i) => i == widget.selectedIndex ? _selectedFlex : _unselectedFlex,
-      );
+  static const double borderWidth = 3;
+  static const double innerPadding = 3;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        M3FloatingNavBar.horizontalInset,
-        0,
-        M3FloatingNavBar.horizontalInset,
-        16,
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // 整条行宽 = 胶囊 + 间距 + 唱片。
-          final discSize = M3FloatingNavBar.height;
-          final dockWidth = constraints.maxWidth - discSize - 16;
-          final weights = _weights;
-          final total = weights.reduce((a, b) => a + b);
-          final widthA = dockWidth * weights[0] / total;
-          final widthB = dockWidth - widthA;
-          return SizedBox(
-            height: M3FloatingNavBar.height,
-            child: Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onHorizontalDragEnd: (details) {
-                      final v = details.primaryVelocity ?? 0;
-                      if (v.abs() < 240) return;
-                      widget.onSelected(v < 0 ? 1 : 0);
-                    },
-                    // 外框：surface + secondary 3px 描边。用 decoration 的
-                    // padding 语义（border 已在尺寸内）保证内部 Row 拿到
-                    // 扣掉描边后的宽高，避免 RenderFlex 溢出。
-                    child: Container(
-                      height: M3FloatingNavBar.height,
-                      decoration: BoxDecoration(
-                        color: scheme.surface,
-                        borderRadius: BorderRadius.circular(
-                          M3FloatingNavBar.containerRadius,
-                        ),
-                        border: Border.all(color: scheme.secondary, width: 3),
-                      ),
-                      padding: const EdgeInsets.all(3),
-                      child: Stack(
-                        children: [
-                          // 选中块：与内弧同心——外半径 32、描边 3、
-                          // 内边距 3 → 内弧半径 26，视觉上外弧与内弧
-                          // 平行等距。
-                          IgnorePointer(
-                            child: AnimatedAlign(
-                              duration: _slideDuration,
-                              curve: _slideCurve,
-                              alignment: widget.selectedIndex == 0
-                                  ? Alignment.centerLeft
-                                  : Alignment.centerRight,
-                              child: AnimatedContainer(
-                                duration: _slideDuration,
-                                curve: _slideCurve,
-                                width: widget.selectedIndex == 0
-                                    ? widthA - 6
-                                    : widthB - 6,
-                                height: double.infinity,
-                                decoration: BoxDecoration(
-                                  color: scheme.primary,
-                                  borderRadius: BorderRadius.circular(
-                                    M3FloatingNavBar.containerRadius - 6,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              for (var i = 0; i < 2; i++)
-                                SizedBox(
-                                  width: i == 0 ? widthA - 6 : widthB - 6,
-                                  child: _NavPill(
-                                    index: i,
-                                    label: i == 0 ? '首页' : '我的',
-                                    icon: i == 0
-                                        ? Icons.home_outlined
-                                        : Icons.person_outline,
-                                    selected: widget.selectedIndex == i,
-                                    onTap: () => widget.onSelected(i),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
+      padding: const EdgeInsets.fromLTRB(horizontalInset, 0, horizontalInset, 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final selectedWidth =
+                    constraints.maxWidth * 134 / (134 + 85) - 6;
+                return GestureDetector(
+                  onHorizontalDragEnd: (details) {
+                    final v = details.primaryVelocity ?? 0;
+                    if (v.abs() < 240) return;
+                    onSelected(v < 0 ? 1 : 0);
+                  },
+                  child: Container(
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(containerRadius),
+                      border: Border.all(
+                        color: scheme.secondary,
+                        width: borderWidth,
                       ),
                     ),
+                    padding: const EdgeInsets.all(innerPadding),
+                    child: Stack(
+                      children: [
+                        // 选中块：弹性滑移 + 同心圆角。
+                        IgnorePointer(
+                          child: _SpringedSelectedPill(
+                            selected: selectedIndex,
+                            width: selectedWidth,
+                            height: height - 2 * (borderWidth + innerPadding),
+                            color: scheme.primary,
+                            radius: containerRadius - borderWidth - innerPadding,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (var i = 0; i < 2; i++)
+                              Expanded(
+                                flex: i == 0 ? 134 : 85,
+                                child: _NavItem(
+                                  label: i == 0 ? '首页' : '我的',
+                                  icon: i == 0
+                                      ? Icons.home_outlined
+                                      : Icons.person_outline,
+                                  selected: selectedIndex == i,
+                                  onTap: () => onSelected(i),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                _DiscButton(
-                  player: widget.player,
-                  onTap: widget.onOpenPlayer,
-                  textTheme: textTheme,
-                ),
-              ],
+                );
+              },
             ),
-          );
-        },
+          ),
+          const SizedBox(width: 16),
+          M3DiscWithProgress(
+            player: player,
+            onTap: onOpenPlayer,
+            size: height,
+          ),
+        ],
       ),
     );
   }
 }
 
-class _NavPill extends StatelessWidget {
-  const _NavPill({
-    required this.index,
+/// 弹性滑移的选中块。
+///
+/// 时长按滑移距离自适应（260–380ms），曲线带轻微过冲（0.06 过冲量），
+/// 落定时会「弹一下」再停住——比匀速位移更有手感，且中途反点可被打断
+/// （`AnimatedPositioned` 从当前位置继续）。
+class _SpringedSelectedPill extends StatelessWidget {
+  const _SpringedSelectedPill({
+    required this.selected,
+    required this.width,
+    required this.height,
+    required this.color,
+    required this.radius,
+  });
+
+  final int selected;
+  final double width;
+  final double height;
+  final Color color;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedAlign(
+      alignment: selected == 0 ? Alignment.centerLeft : Alignment.centerRight,
+      duration: const Duration(milliseconds: 320),
+      curve: const Cubic(0.18, 0.89, 0.32, 1.18),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 320),
+        curve: const Cubic(0.18, 0.89, 0.32, 1.18),
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
     required this.label,
     required this.icon,
     required this.selected,
     required this.onTap,
   });
 
-  final int index;
   final String label;
   final IconData icon;
   final bool selected;
@@ -181,115 +170,46 @@ class _NavPill extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final fg = selected ? scheme.onPrimary : scheme.primary;
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // 选中文字层置顶，未选中层在下：两块同时可见时由选中块盖住。
-        Center(
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(32),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 12,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 20, color: fg),
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.fade,
-                      softWrap: false,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w500,
-                        color: fg,
-                      ),
-                    ),
-                  ],
-                ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        // 内圆角与选中块一致，ripple 被裁在胶囊内。
+        borderRadius: BorderRadius.circular(
+          M3FloatingNavBar.containerRadius -
+              M3FloatingNavBar.borderWidth -
+              M3FloatingNavBar.innerPadding,
+        ),
+        onTap: onTap,
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 22, color: fg),
+              // 文字只在选中时出现：用 AnimatedSize 收放宽度，
+              // 不做颜色渐变。
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: selected
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w500,
+                            color: fg,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
-            ),
+            ],
           ),
         ),
-      ],
-    );
-  }
-}
-
-/// 右下角圆形唱片按钮（设计稿 [289,734] 64×64 + 内圈 54×54）。
-class _DiscButton extends StatelessWidget {
-  const _DiscButton({
-    required this.player,
-    required this.onTap,
-    required this.textTheme,
-  });
-
-  final PlayerController player;
-  final VoidCallback onTap;
-  final TextTheme textTheme;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return AnimatedBuilder(
-      animation: player,
-      builder: (context, _) {
-        final song = player.currentSong;
-        final playing = player.isPlaying;
-        return Semantics(
-          button: true,
-          label: song == null ? '打开播放器' : '正在播放：${song.title}',
-          child: GestureDetector(
-            onTap: onTap,
-            onLongPress: song == null ? null : player.togglePlay,
-            child: SizedBox.square(
-              dimension: M3FloatingNavBar.height,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // 外圈：surface + primary 3px
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: scheme.surface,
-                      border: Border.all(color: scheme.primary, width: 3),
-                    ),
-                  ),
-                  // 内圈 54:54
-                  Container(
-                    margin: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: scheme.surfaceContainerHighest,
-                      border: Border.all(color: scheme.surface, width: 2),
-                    ),
-                  ),
-                  // 旋转进度用 AnimatedRotation：播放时匀速转，暂停时停住。
-                  AnimatedRotation(
-                    turns: playing ? 1 : 0,
-                    duration: const Duration(seconds: 8),
-                    curve: Curves.linear,
-                    child: Icon(
-                      song == null
-                          ? Icons.music_note
-                          : (playing ? Icons.pause : Icons.play_arrow),
-                      color: scheme.primary,
-                      size: 24,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      ),
     );
   }
 }

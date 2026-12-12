@@ -226,9 +226,25 @@ Finder navDestination(String label) {
     matching: find.text(barLabel),
   );
   if (inFloating.evaluate().isNotEmpty) return inFloating;
-  return find.descendant(
+  // 设计稿：底栏文字仅选中时显示，未选中只有图标。
+  final floatingIcon = find.descendant(
+    of: find.byType(M3FloatingNavBar),
+    matching: find.byIcon(
+      barLabel == '首页' ? Icons.home_outlined : Icons.person_outline,
+    ),
+  );
+  if (floatingIcon.evaluate().isNotEmpty) return floatingIcon;
+  final inRail = find.descendant(
     of: find.byType(NavigationRail),
     matching: find.text(label),
+  );
+  if (inRail.evaluate().isNotEmpty) return inRail;
+  // Rail 一律用图标定位（NavigationRail 的文字标签在收起形态下不可
+  // 点击，且字形会随选中态切换，按图标更稳）。
+  final icon = label == '首页' ? Icons.home_outlined : Icons.person_outline;
+  return find.descendant(
+    of: find.byType(NavigationRail),
+    matching: find.byIcon(icon),
   );
 }
 
