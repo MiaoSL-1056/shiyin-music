@@ -79,7 +79,9 @@ class M3HomeScaffold extends StatelessWidget {
               if (pinnedUnderTabs != null) pinnedUnderTabs!,
             ];
             final content = Padding(
-              padding: EdgeInsets.only(bottom: compactHeight ? 72 : 80),
+              padding: EdgeInsets.only(
+                bottom: 88 + MediaQuery.paddingOf(context).bottom,
+              ),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1200),
@@ -121,7 +123,7 @@ class M3HomeScaffold extends StatelessWidget {
 ///    滑动（不再瞬间换色），点按当前项同样回弹一次；
 /// 3. **上滑时自动收起**：给外层滚动一个「压缩高度」的联动，由
 ///    [M3CollapsibleTabs] 包裹实现（滚动越深，页签越扁）。
-class _SectionTabs extends StatelessWidget {
+class _SectionTabs extends StatefulWidget {
   const _SectionTabs({
     required this.sections,
     required this.selectedIndex,
@@ -132,8 +134,16 @@ class _SectionTabs extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  static const _spring = Cubic(0.2, 0.9, 0.3, 1.12);
+  @override
+  State<_SectionTabs> createState() => _SectionTabsState();
+}
 
+class _SectionTabsState extends State<_SectionTabs>
+    with SingleTickerProviderStateMixin {
+  /// 选中滑块按索引做 AnimatedAlign：切换时用弹性曲线滑过去，
+  /// 而不是瞬间换色（点击当前项同样会回弹一次）。
+  static const _spring = Curves.easeOutBack;
+  static const _duration = Duration(milliseconds: 320);
 
   @override
   Widget build(BuildContext context) {
@@ -141,26 +151,35 @@ class _SectionTabs extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final expanded = MediaQuery.sizeOf(context).width >= 840;
     return Padding(
-      // 下方留白：与悬浮底栏高度对齐，上滑时内容不会被底栏压住。
-      padding: EdgeInsets.fromLTRB(expanded ? 24 : 16, 0, expanded ? 24 : 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Row(
         children: [
-          for (final (i, item) in sections.indexed)
+          for (final (i, item) in widget.sections.indexed)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  customBorder: const StadiumBorder(),
-                  onTap: () => onSelected(i),
-                  child: _TabChip(
-                    index: i,
-                    label: item.$1,
-                    icon: item.$2,
-                    selected: i == selectedIndex,
-                    duration: _spring,
-                    scheme: scheme,
-                    textTheme: textTheme,
+              child: AnimatedContainer(
+                duration: _duration,
+                curve: _spring,
+                decoration: BoxDecoration(
+                  color: i == widget.selectedIndex
+                      ? scheme.secondaryContainer
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: () => widget.onSelected(i),
+                    child: _TabChip(
+                      index: i,
+                      label: item.$1,
+                      icon: item.$2,
+                      selected: i == widget.selectedIndex,
+                      duration: Curves.easeOutCubic,
+                      scheme: scheme,
+                      textTheme: textTheme,
+                    ),
                   ),
                 ),
               ),
@@ -232,10 +251,7 @@ class _TabChipState extends State<_TabChip>
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? scheme.secondaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-          ),
+          decoration: const BoxDecoration(),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -1787,12 +1787,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                 controller: controller,
                 physics: tabPhysics,
                 slivers: [
-                  // 顶部留白 = 顶栏完全展开的高度：内容从顶栏底下穿过。
-                  // 宽壳形态（桌面 / 平板侧栏）无移动端吸顶头（搜索+tab
-                  // 已上移到侧栏/顶栏），不留白。
-                  SliverPadding(
-                    padding: EdgeInsets.only(top: wideShell ? 0 : headerMaxExtent),
-                  ),
+                  // 顶部不再留白：旧吸顶头已移除，页头由 M3HomeScaffold 承担。
                   SliverToBoxAdapter(child: pullSpacer()),
                   ...slivers,
                 ],
@@ -1904,7 +1899,11 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                         onTapTitle: () => _openTopSongs(data.topSongs),
                       ),
                     SliverToBoxAdapter(
-                      child: SizedBox(height: wideShell ? 24 : 166),
+                      child: SizedBox(
+                        height: wideShell
+                            ? 24
+                            : 88 + MediaQuery.paddingOf(context).bottom,
+                      ),
                     ),
                   ],
                 ),
@@ -1929,7 +1928,11 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                       ),
                     ),
                     SliverToBoxAdapter(
-                      child: SizedBox(height: wideShell ? 24 : 166),
+                      child: SizedBox(
+                        height: wideShell
+                            ? 24
+                            : 88 + MediaQuery.paddingOf(context).bottom,
+                      ),
                     ),
                   ],
                 ),
@@ -1953,7 +1956,11 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                       ),
                     ),
                     SliverToBoxAdapter(
-                      child: SizedBox(height: wideShell ? 24 : 166),
+                      child: SizedBox(
+                        height: wideShell
+                            ? 24
+                            : 88 + MediaQuery.paddingOf(context).bottom,
+                      ),
                     ),
                   ],
                 ),
@@ -2096,7 +2103,11 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                 ),
               ),
               SliverToBoxAdapter(
-                child: SizedBox(height: isDesktopFormFactor ? 24 : 166),
+                child: SizedBox(
+                  height: isDesktopFormFactor
+                      ? 24
+                      : 88 + MediaQuery.paddingOf(context).bottom,
+                ),
               ),
             ],
           );
