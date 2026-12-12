@@ -14,10 +14,6 @@ import '../../services/music_api.dart';
 import '../widgets/car_left_player_panel.dart';
 import '../m3/m3_navigation.dart';
 import '../m3/m3_page_switcher.dart';
-import '../m3/m3_floating_nav_bar.dart';
-import '../m3/m3_home_bottom_search.dart';
-import 'identify_page.dart';
-import '../../services/identify_service.dart';
 import '../player/player_route.dart';
 import '../widgets/lazy_indexed_stack.dart';
 import '../desktop/desktop_shell.dart';
@@ -339,22 +335,6 @@ class _AppShellState extends State<AppShell> {
             children: [homePage, libraryPage],
           ),
         ),
-        // 搜索胶囊：只在首页出现，浮在悬浮底栏正上方（设计稿 y=672 位）。
-        if (_index >= 1)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: M3FloatingNavBar.height +
-                16 +
-                MediaQuery.paddingOf(context).bottom +
-                48 +
-                12,
-            child: M3HomeBottomSearch(
-              onSearch: _openSearchFromHome,
-              onIdentify:
-                  IdentifyService.isSupported ? _openIdentifyFromHome : null,
-            ),
-          ),
       ],
     );
 
@@ -407,35 +387,7 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// 首页底部搜索胶囊：带关键词进结果页（空词进搜索页）。
-  void _openSearchFromHome(String query) {
-    final keyword = query.trim();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SearchPage(
-          api: widget.api,
-          auth: widget.auth,
-          player: widget.player,
-          initialQuery: keyword.isEmpty ? null : keyword,
-        ),
-      ),
-    );
-  }
 
-  /// 首页底部搜索胶囊里的识别入口。
-  void _openIdentifyFromHome() {
-    if (!IdentifyService.tryConsumeEntry()) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => IdentifyPage(
-          player: widget.player,
-          auth: widget.auth,
-          musicApi: widget.api,
-        ),
-      ),
-    );
-  }
 
   /// shellIndex（0=我的，1/2/3=首页子 tab）→ 悬浮底栏索引（0=首页，1=我的）。
   int _navIndexFromShellIndex(int shellIndex) => shellIndex == 0 ? 1 : 0;

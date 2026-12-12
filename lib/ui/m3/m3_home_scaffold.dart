@@ -63,7 +63,7 @@ class M3HomeScaffold extends StatelessWidget {
               onIdentify: onIdentify,
               onSettings: onSettings,
               onSearchWithQuery: onSearchWithQuery,
-              showSearch: false,
+              showSearch: true,
             ),
             // M3 一级/二级页签（primary tabs）：横向排列、选中项带
             // secondaryContainer 胶囊指示器。

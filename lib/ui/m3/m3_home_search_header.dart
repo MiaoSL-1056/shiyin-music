@@ -41,31 +41,28 @@ class M3HomeSearchHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     return Padding(
-      // 与「我的」页使用同一组边距：左 20、上 40、右 8、下 12。
+      // 与「我的」页同一组边距：左 20、上 40、右 8、下 12。
       padding: const EdgeInsets.fromLTRB(20, 40, 8, 12),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showTitle)
-            Text(
-              title,
-              style: textTheme.headlineMedium?.copyWith(
-                fontSize: 30,
-                fontWeight: FontWeight.w500,
-                color: scheme.onSurface,
-              ),
-            ),
-          if (onSettings != null) ...[
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: '设置',
-              onPressed: onSettings,
-              icon: const Icon(Icons.settings_outlined),
-            ),
-          ],
-          const Spacer(),
+          Row(
+            children: [
+              // 标题：切换分区时做「上滑淡入」专属动画（见 M3SectionTitle）。
+              if (showTitle)
+                M3SectionTitle(title: title)
+              else
+                const Spacer(),
+              const Spacer(),
+              if (onSettings != null)
+                IconButton(
+                  tooltip: '设置',
+                  onPressed: onSettings,
+                  icon: const Icon(Icons.settings_outlined),
+                ),
+            ],
+          ),
           if (showSearch)
             M3SearchCapsule(
               hintText: searchHint,
@@ -80,6 +77,54 @@ class M3HomeSearchHeader extends StatelessWidget {
               onIdentify: onIdentify,
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 左上角大标题：切换分区时「旧标题上移淡出 → 新标题下移淡入」。
+///
+/// 逻辑：触发条件=title 变化；状态变化=旧文本退场、新文本入场；
+/// 过渡=180ms `easeOutCubic` 的位移 12dp + 透明度；结束=新标题静止在基线。
+/// 可中断：连续切换时从当前进度继续（AnimatedSwitcher 内部处理）。
+class M3SectionTitle extends StatelessWidget {
+  const M3SectionTitle({super.key, required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: Alignment.centerLeft,
+        children: [...previousChildren, if (currentChild != null) currentChild],
+      ),
+      transitionBuilder: (child, animation) {
+        final isIncoming = child.key == ValueKey(title);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(0, isIncoming ? .28 : -.28),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: Text(
+        title,
+        key: ValueKey(title),
+        style: textTheme.headlineMedium?.copyWith(
+          fontSize: 30,
+          fontWeight: FontWeight.w500,
+          color: scheme.onSurface,
+        ),
       ),
     );
   }

@@ -581,6 +581,10 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
     // 莫奈取色读盘：本地缓存过种子色时首帧即用，没缓存过则异步补取
     // （系统壁纸色 > 封面色 > 品牌默认色的降级链在控制器内）。
     unawaited(_monet.load());
+    // 用户手动配色（外观与个性化里的预设/自定义种子色）优先于 Monet：
+    // 之前主题只读 _monet，导致设置里的配色项点了没反应，这里补上同步。
+    _theme.addListener(_syncManualSeedToMonet);
+    _syncManualSeedToMonet();
     // 手动切换外观模式时父级 build 不会重建（MaterialApp 由 AnimatedBuilder
     // 局部重建），需监听控制器同步主窗原生擦除底色。
     _theme.addListener(_syncWindowEraseBackground);
@@ -720,6 +724,7 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
       _onNotificationSlotsChanged,
     );
     _theme.removeListener(_syncWindowEraseBackground);
+    _theme.removeListener(_syncManualSeedToMonet);
     WidgetsBinding.instance.removeObserver(this);
     unawaited(NetworkMonitor.instance.stop());
     // 注意：NetworkMonitor 是进程单例，其广播流不得在这里 dispose，
@@ -741,6 +746,11 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
     // 避免窗口最大化/缩放过渡边缘闪出旧主题色（MaterialApp 内部自行响应亮度
     // 重建，这里无需 setState）。
     _syncWindowEraseBackground();
+  }
+
+  /// 把 ThemeController 的种子色同步到 Monet（手动优先）。
+  void _syncManualSeedToMonet() {
+    _monet.setManualSeed(_theme.seedColor);
   }
 
   /// 主窗原生擦除底色与当前实际生效的主题页面底色保持一致。

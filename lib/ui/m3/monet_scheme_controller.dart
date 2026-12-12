@@ -50,6 +50,10 @@ class MonetSchemeController extends ChangeNotifier {
 
   bool _enabled = true;
   MonetSource _source = MonetSource.systemWallpaper;
+
+  /// 用户在「外观与个性化」里手动选的种子色（ThemeController.seedColor）。
+  /// 优先级最高：一旦设置，Monet 的自动取色不再覆盖它。
+  Color? _manualSeed;
   Color? _seed;
   String? _userImagePath;
 
@@ -64,7 +68,20 @@ class MonetSchemeController extends ChangeNotifier {
   String? get userImagePath => _userImagePath;
 
   /// 当前应使用的种子色（含降级）。
-  Color get effectiveSeed => _enabled ? (_seed ?? MonetColor.fallbackSeed) : MonetColor.fallbackSeed;
+  ///
+  /// 优先级：用户手动种子色 > Monet 取色种子 > 品牌默认。
+  Color get effectiveSeed {
+    final manual = _manualSeed;
+    if (manual != null) return manual;
+    return _enabled ? (_seed ?? MonetColor.fallbackSeed) : MonetColor.fallbackSeed;
+  }
+
+  /// 设置/清除用户手动种子色（null 表示交回 Monet 自动取色）。
+  void setManualSeed(Color? seed) {
+    if (seed?.value == _manualSeed?.value) return;
+    _manualSeed = seed;
+    notifyListeners();
+  }
 
   /// 亮色方案（带缓存）。
   ColorScheme get light => scheme(Brightness.light);

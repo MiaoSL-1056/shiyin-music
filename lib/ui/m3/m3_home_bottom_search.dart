@@ -50,7 +50,7 @@ class M3HomeBottomSearch extends StatelessWidget {
 /// 外圈按 `position / duration` 画进度弧（primary 色，起于 12 点方向顺时
 /// 针），底环用 outlineVariant。进度订阅 `positionListenable`，只重绘
 /// 进度层，不重建整个底栏。
-class M3DiscWithProgress extends StatelessWidget {
+class M3DiscWithProgress extends StatefulWidget {
   const M3DiscWithProgress({
     super.key,
     required this.player,
@@ -63,8 +63,56 @@ class M3DiscWithProgress extends StatelessWidget {
   final double size;
 
   @override
+  State<M3DiscWithProgress> createState() => _M3DiscWithProgressState();
+}
+
+class _M3DiscWithProgressState extends State<M3DiscWithProgress>
+    with SingleTickerProviderStateMixin {
+  /// 唱片匀速旋转：播放时不停，暂停时停在当前角度（不归零）。
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 12),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.player.addListener(_syncSpin);
+    _syncSpin();
+  }
+
+  @override
+  void didUpdateWidget(M3DiscWithProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.player != widget.player) {
+      oldWidget.player.removeListener(_syncSpin);
+      widget.player.addListener(_syncSpin);
+      _syncSpin();
+    }
+  }
+
+  void _syncSpin() {
+    final playing = widget.player.isPlaying && widget.player.currentSong != null;
+    if (playing && !_spin.isAnimating) {
+      _spin.repeat();
+    } else if (!playing && _spin.isAnimating) {
+      _spin.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.player.removeListener(_syncSpin);
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final player = widget.player;
+    final size = widget.size;
+    final onTap = widget.onTap;
     return AnimatedBuilder(
       animation: player,
       builder: (context, _) {
@@ -95,6 +143,7 @@ class M3DiscWithProgress extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(6),
                       child: ClipOval(
+                        // 封面随播放状态旋转（有歌才转）。
                         child: song == null
                             ? ColoredBox(
                                 color: scheme.surfaceContainerHighest,
@@ -104,7 +153,13 @@ class M3DiscWithProgress extends StatelessWidget {
                                   size: 24,
                                 ),
                               )
-                            : CoverWidget(url: song.coverUrl, size: size - 12),
+                            : RotationTransition(
+                                turns: _spin,
+                                child: CoverWidget(
+                                  url: song.coverUrl,
+                                  size: size - 12,
+                                ),
+                              ),
                       ),
                     ),
                   );
