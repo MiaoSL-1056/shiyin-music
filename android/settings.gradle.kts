@@ -11,25 +11,26 @@ pluginManagement {
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
-        // 国内镜像优先（CI runner 访问 Maven Central 偶发被限流/重置，
-        // 导致 kotlin-stdlib 等依赖解析失败）；镜像缺包时自动回落官方源。
+        // CI runner 访问 Maven Central 会收到 429（共享 IP 限流），导致
+        // kotlin-stdlib / kotlin-gradle-plugin 解析失败。这里用阿里云镜像
+        // 顶替 public 仓库；google() 与 gradlePluginPortal() 保留官方源
+        // （只镜像 mavenCentral 与 plugin portal 的 public 部分）。
         maven { url = uri("https://maven.aliyun.com/repository/public") }
         maven { url = uri("https://maven.aliyun.com/repository/google") }
         maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
         google()
-        mavenCentral()
-        gradlePluginPortal()
+        // gradlePluginPortal 会重定向到 Maven Central（429），用镜像顶替。
+        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
     }
 }
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
-        // 同上：镜像优先 + 官方源兜底。
+        // 同上：mavenCentral 由阿里云 public 镜像顶替（官方源 429）。
         maven { url = uri("https://maven.aliyun.com/repository/public") }
         maven { url = uri("https://maven.aliyun.com/repository/google") }
         google()
-        mavenCentral()
         maven { url = uri("https://jitpack.io") }
         maven { url = uri("https://www.jitpack.io") }
     }
