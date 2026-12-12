@@ -20,7 +20,7 @@ void main() {
       ),
     );
 
-    expect(find.text('时音'), findsOneWidget);
+    expect(find.text('KGGGB'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (w) =>

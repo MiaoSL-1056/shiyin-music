@@ -40,55 +40,25 @@ class _M3PageSwitcherState extends State<M3PageSwitcher>
   );
 
   @override
-  void didUpdateWidget(M3PageSwitcher oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.index != widget.index) {
-      _controller.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    return AnimatedBuilder(
-      animation: _pos,
-      builder: (context, _) {
-        // 目标位移 = -index * 屏宽；切换途中在两个位置之间插值。
-        final t = _pos.value;
-        final offset = -widget.index * width * t;
-        return ClipRect(
-          child: Transform.translate(
-            offset: Offset(offset, 0),
-            child: OverflowBox(
-              alignment: Alignment.centerLeft,
-              minWidth: width * widget.children.length,
-              maxWidth: width * widget.children.length,
-              child: SizedBox(
-                width: width * widget.children.length,
-                height: double.infinity,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < widget.children.length; i++)
-                      // 未选中的页面虽然被平移到屏外，但仍参与命中测试：
-                      // 必须显式忽略指针，否则屏外页会抢走点击（表现为
-                      // 「我的页点不动」）。切换动画完成为止也锁定输入。
-                      IgnorePointer(
-                        ignoring: i != widget.index,
-                        child: SizedBox(width: width, child: widget.children[i]),
-                      ),
-                  ],
-                ),
-              ),
+    // 用 Stack + AnimatedSlide：每页各自平移 ±1 屏宽。
+    // 不用 Transform+OverflowBox（命中测试易错位，曾导致「我的」页点不动）。
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (var i = 0; i < widget.children.length; i++)
+          IgnorePointer(
+            ignoring: i != widget.index,
+            child: AnimatedSlide(
+              offset: widget.index == i
+                  ? Offset.zero
+                  : Offset(i < widget.index ? -1 : 1, 0),
+              duration: const Duration(milliseconds: 380),
+              curve: const Cubic(0.2, 0.0, 0.0, 1.0),
+              child: widget.children[i],
             ),
           ),
-        );
-      },
+      ],
     );
   }
 }

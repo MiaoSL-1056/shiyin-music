@@ -64,7 +64,15 @@ class _TaggedApi implements MusicApi {
       const [];
 
   @override
-  Future<List<RecommendedSongCard>> recommendedSongCards() async => const [];
+  Future<List<RecommendedSongCard>> recommendedSongCards() async => [
+        // 用「推荐歌曲卡」承载账号标记：首页已移除「大家都在听」区块，
+        // 该卡片区是推荐页首屏可见且带账号数据的区域。
+        RecommendedSongCard(
+          cardId: 1,
+          title: '$tag-daily',
+          songs: [_song('$tag-daily')],
+        ),
+      ];
 
   @override
   Future<List<Song>> personalFm({

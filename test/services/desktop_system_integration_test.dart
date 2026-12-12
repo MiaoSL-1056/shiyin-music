@@ -5,30 +5,30 @@ import 'package:shiyin_music/services/desktop_system_integration.dart';
 void main() {
   group('formatDesktopWindowTitle（窗口标题纯函数）', () {
     test('无播放时回落应用名', () {
-      expect(formatDesktopWindowTitle(), '时音');
-      expect(formatDesktopWindowTitle(songTitle: null, artist: null), '时音');
-      expect(formatDesktopWindowTitle(songTitle: '  ', artist: '歌手'), '时音');
+      expect(formatDesktopWindowTitle(), 'KGGGB');
+      expect(formatDesktopWindowTitle(songTitle: null, artist: null), 'KGGGB');
+      expect(formatDesktopWindowTitle(songTitle: '  ', artist: '歌手'), 'KGGGB');
     });
 
-    test('歌名 - 歌手 - 时音', () {
+    test('歌名 - 歌手 - KGGGB', () {
       expect(
         formatDesktopWindowTitle(songTitle: '晴天', artist: '周杰伦'),
-        '晴天 - 周杰伦 - 时音',
+        '晴天 - 周杰伦 - KGGGB',
       );
     });
 
     test('无歌手时省略歌手段', () {
-      expect(formatDesktopWindowTitle(songTitle: '晴天', artist: ''), '晴天 - 时音');
+      expect(formatDesktopWindowTitle(songTitle: '晴天', artist: ''), '晴天 - KGGGB');
       expect(
         formatDesktopWindowTitle(songTitle: '晴天', artist: '  '),
-        '晴天 - 时音',
+        '晴天 - KGGGB',
       );
     });
 
     test('歌名首尾空白被裁剪', () {
       expect(
         formatDesktopWindowTitle(songTitle: ' 晴天 ', artist: ' 周杰伦 '),
-        '晴天 - 周杰伦 - 时音',
+        '晴天 - 周杰伦 - KGGGB',
       );
     });
 
@@ -182,7 +182,7 @@ void main() {
 
     test('attach 立即同步标题；无播放回落应用名', () {
       final binder = buildBinder()..attach(source);
-      expect(titles, ['时音']);
+      expect(titles, ['KGGGB']);
       binder.detach();
     });
 
@@ -192,7 +192,7 @@ void main() {
         ..title = '晴天'
         ..artist = '周杰伦';
       source.notifyListeners();
-      expect(titles, ['时音', '晴天 - 周杰伦 - 时音']);
+      expect(titles, ['KGGGB', '晴天 - 周杰伦 - KGGGB']);
       binder.detach();
     });
 
@@ -201,7 +201,7 @@ void main() {
         ..title = '晴天'
         ..artist = '周杰伦';
       final binder = buildBinder()..attach(source);
-      expect(titles, ['晴天 - 周杰伦 - 时音']);
+      expect(titles, ['晴天 - 周杰伦 - KGGGB']);
       source.notifyListeners();
       source.notifyListeners();
       expect(titles, hasLength(1));
@@ -213,7 +213,7 @@ void main() {
       binder.detach();
       source.title = '晴天';
       source.notifyListeners();
-      expect(titles, ['时音']);
+      expect(titles, ['KGGGB']);
     });
 
     test('重复 attach 旧监听被替换，不产生双写', () {
@@ -221,7 +221,7 @@ void main() {
       binder.attach(source);
       source.title = '晴天';
       source.notifyListeners();
-      expect(titles, ['时音', '晴天 - 时音']);
+      expect(titles, ['KGGGB', '晴天 - KGGGB']);
       binder.detach();
       binder.detach(); // 幂等
     });

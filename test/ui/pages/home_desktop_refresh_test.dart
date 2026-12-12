@@ -307,6 +307,9 @@ void main() {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
+    await tester.scrollUntilVisible(topSongOverlay, 200,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
     await mouse.moveTo(tester.getCenter(topSongOverlay));
     await tester.pumpAndSettle();
 
@@ -389,7 +392,8 @@ void main() {
     // 这里不断言具体下拉 widget，只保证桌面专属入口在移动端不存在。
     expect(find.byType(RefreshIndicator), findsNothing);
     expect(find.byTooltip('刷新'), findsNothing);
-    // 蒙层动画层（AnimatedOpacity）在移动端不存在（enabled=false 直接返回封面）。
-    expect(find.byType(AnimatedOpacity), findsNothing);
+    // 封面播放蒙层在移动端不渲染（用图标判定，避免误伤 M3 标题动画的
+    // AnimatedOpacity）。
+    expect(find.byIcon(Icons.play_circle_fill_rounded), findsNothing);
   });
 }

@@ -9,6 +9,7 @@ import 'package:shiyin_music/services/identify_service.dart';
 import 'package:shiyin_music/services/music_api.dart';
 import 'package:shiyin_music/ui/desktop/desktop_title_bar.dart';
 import 'package:shiyin_music/ui/form_factor.dart';
+import 'package:shiyin_music/ui/m3/m3_global_search_bar.dart';
 import 'package:shiyin_music/ui/pages/search_page.dart';
 import 'package:shiyin_music/ui/widgets/home_collapsible_header.dart';
 
@@ -198,7 +199,13 @@ void main() {
       await tester.pump();
 
       expect(find.byTooltip('听歌识曲'), findsOneWidget);
-      expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(M3GlobalSearchBar),
+          matching: find.byIcon(Icons.music_note),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('车机模式搜索页在搜索胶囊左侧渲染听歌识曲图标按钮', (tester) async {
@@ -240,7 +247,13 @@ void main() {
       // 不再是带文字的 tonal 药丸。
       final identifyBtn = find.byTooltip('听歌识曲');
       expect(identifyBtn, findsOneWidget);
-      expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(M3GlobalSearchBar),
+          matching: find.byIcon(Icons.music_note),
+        ),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(FilledButton, '识曲'), findsNothing);
 
       // 布局顺序：返回 → 识曲图标 → 搜索胶囊 → 「搜索」主按钮，

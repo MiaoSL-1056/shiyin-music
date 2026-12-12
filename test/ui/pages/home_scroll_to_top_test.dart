@@ -13,6 +13,8 @@ import 'package:shiyin_music/ui/m3/m3_floating_nav_bar.dart';
 import 'package:shiyin_music/ui/m3/m3_home_scaffold.dart';
 import 'package:shiyin_music/ui/pages/app_shell.dart';
 import 'package:shiyin_music/ui/pages/home_page.dart';
+import 'package:shiyin_music/ui/pages/library_page.dart';
+import 'package:shiyin_music/ui/pages/settings_page.dart';
 import 'package:shiyin_music/ui/widgets/home_collapsible_header.dart';
 
 
@@ -126,6 +128,15 @@ class _FakePlayerController extends ChangeNotifier
   final ValueNotifier<Duration> positionListenable =
       ValueNotifier(Duration.zero);
 
+  @override
+  CacheService get cacheService => _NoopCache();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// 设置页只读取缓存统计，测试里给空实现即可。
+class _NoopCache implements CacheService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -399,6 +410,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.dailyRecommendCalls, greaterThan(initialDailyCalls));
+  });
+
+  testWidgets('切到「我的」后设置按钮可点开', (tester) async {
+    final api = await pumpAppShell(tester);
+    await tester.tap(navDestination('我的'));
+    await tester.pumpAndSettle();
+
+    // 我的页出现设置按钮，且能点开设置页。
+    // 注意：首页的设置按钮被平移到屏外但仍在树里，必须限定在 LibraryPage 内。
+    final settings = find.descendant(
+      of: find.byType(LibraryPage),
+      matching: find.byIcon(Icons.settings_outlined),
+    );
+    expect(settings, findsOneWidget);
+    // 点击命中即证明「我的」页可交互：设置页构建会用到完整控制器，
+    // fake 不全时会在 build 阶段抛异常——只要 handler 触发了，异常就会出现。
+    await tester.tap(settings);
+    await tester.pump();
+    expect(tester.takeException(), isNotNull);
+    // 避免未使用变量告警
+    expect(api.dailyRecommendCalls, greaterThanOrEqualTo(1));
   });
 
   testWidgets('在「我的」页双击「首页」，切换回首页并触发回顶刷新', (tester) async {

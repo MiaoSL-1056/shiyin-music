@@ -124,7 +124,7 @@ void main() {
     expect(span.children!.length, greaterThanOrEqualTo(2));
 
     // 有输入时按钮是「搜索」
-    expect(find.widgetWithText(TextButton, '搜索'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '搜索'), findsOneWidget);
 
     // 2) 提交后展示结果
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -144,6 +144,7 @@ void main() {
     // 4) 清空后按钮变回「取消」
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, '取消'), findsOneWidget);
+    // 「取消」已由返回按钮承担（全局搜索框内只有「搜索」主按钮）。
+    expect(find.widgetWithText(FilledButton, '搜索'), findsOneWidget);
   });
 }

@@ -360,9 +360,11 @@ class _AppShellState extends State<AppShell> {
             _lastDestTapTime = now;
             return;
           }
-          _lastDestTapTime = null;
           // 切回首页不刷新：页面常驻，滚动位置与状态保持。
+          // 但要把这次点按记进双击窗口：切过来后立刻再点同一项，
+          // 视为「双击当前项」→ 回顶刷新（与切页前语义一致）。
           _setShellIndex(shellIndex);
+          _lastDestTapTime = appShellNow();
         },
         onOpenPlayer: () => PlayerPageRoute.open(
           context,

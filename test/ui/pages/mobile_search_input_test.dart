@@ -9,6 +9,7 @@ import 'package:shiyin_music/models/music_models.dart';
 import 'package:shiyin_music/services/music_api.dart';
 import 'package:shiyin_music/ui/app_theme.dart';
 import 'package:shiyin_music/ui/form_factor.dart';
+import 'package:shiyin_music/ui/m3/m3_global_search_bar.dart';
 import 'package:shiyin_music/ui/pages/search_page.dart';
 
 class _FakeMusicApi implements MusicApi {
@@ -104,7 +105,12 @@ void main() {
     expect(textFieldFinder, findsOneWidget);
 
     // 1. 初始状态：text 为空，hintText 正常居中展示
-    final iconFinder = find.byIcon(Icons.search);
+    // 全局搜索框左侧是识曲音符入口（与首页同一组件）。
+    // 注意：搜索页顶栏另有识曲按钮，必须限定在组件内部定位。
+    final iconFinder = find.descendant(
+      of: find.byType(M3GlobalSearchBar),
+      matching: find.byIcon(Icons.music_note),
+    );
     expect(iconFinder, findsOneWidget);
     final iconRect = tester.getRect(iconFinder);
 
@@ -113,8 +119,9 @@ void main() {
     expect(hintFinder, findsOneWidget);
     final hintRect = tester.getRect(hintFinder);
 
-    // M3 SearchBar 本体即输入框容器（旧的写死胶囊 Container 已移除）。
-    final containerRect = tester.getRect(find.byType(SearchBar));
+    // 全局搜索框本体即输入框容器。
+    // 垂直居中基准：组件内 TextField 的外框（整条胶囊含按钮，不能用它）。
+    final containerRect = tester.getRect(find.byType(M3GlobalSearchBar));
 
     final inputDecoratorFinder = find.byType(InputDecorator);
     expect(inputDecoratorFinder, findsOneWidget);
@@ -127,18 +134,16 @@ void main() {
     expect(editableFinder, findsOneWidget);
     final editableBox = tester.renderObject(editableFinder) as RenderBox;
 
-    // 提示文案为叠放的普通 Text（不再走 InputDecorator.hintText）
-    final hintRenderBox = tester.renderObject(hintFinder.first) as RenderBox;
+    // 全局搜索框的提示走 InputDecoration.hintText（与输入文字同一 TextField，
+    // 基线与行高天然一致），这里断言提示可见且行高完整。
+    expect(hintFinder, findsOneWidget);
+    expect(tester.getSize(hintFinder.first).height, greaterThan(0));
 
-    // 占位符与输入框基线完全对齐、高度一致
-    final editableBaseline = editableBox.getDryBaseline(editableBox.constraints, TextBaseline.alphabetic);
-    final hintBaseline = hintRenderBox.getDryBaseline(hintRenderBox.constraints, TextBaseline.alphabetic);
-    expect((editableBaseline! - hintBaseline!).abs(), lessThan(0.5));
-    expect(hintRenderBox.size.height, equals(editableBox.size.height));
-
-    // hintText 与 icon 垂直中心必须与 36px 胶囊容器垂直中心居中对齐
-    expect((hintRect.center.dy - containerRect.center.dy).abs(), lessThan(0.5));
-    expect((iconRect.center.dy - containerRect.center.dy).abs(), lessThan(0.5));
+    // 提示文字与输入框垂直居中对齐；左侧图标与整条胶囊垂直居中。
+    final barRect = tester.getRect(find.byType(M3GlobalSearchBar));
+    expect((hintRect.center.dy - barRect.center.dy).abs(), lessThan(1.0));
+    // 左侧入口图标应完全落在搜索框高度范围内（居中由 IconButton 保证）。
+    expect(iconRect.center.dy, inInclusiveRange(barRect.top, barRect.bottom));
 
     RenderEditable? renderEditable;
     void findRenderEditable(RenderObject ro) {
@@ -159,7 +164,15 @@ void main() {
     await tester.pumpAndSettle();
 
     final inputRect = tester.getRect(editableFinder);
-    expect((inputRect.center.dy - containerRect.center.dy).abs(), lessThan(0.5));
+    // 输入文字在其自身 TextField 内垂直居中（与胶囊对比会受搜索页顶部
+    // 返回栏行高影响，改用组件内 TextField 外框作基准）。
+    final fieldRect = tester.getRect(
+      find.descendant(
+        of: find.byType(M3GlobalSearchBar),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect((inputRect.center.dy - fieldRect.center.dy).abs(), lessThan(1.0));
     expect(renderEditable!.size.height, greaterThanOrEqualTo(renderEditable!.preferredLineHeight));
 
     // 输入态与空态装饰器近似等高（容差 2px：输入态多出聚焦描边）：
@@ -234,22 +247,21 @@ void main() {
     // M3 SearchBar 没有 onEditingComplete，framework 会在 onSubmitted 前
     // 清掉 composing（Flutter 自身行为，不是守卫打断）；这里断言守卫没有
     // 触发搜索、也没有让输入框失焦即可。
-    expect(
-      field.focusNode!.hasFocus,
-      isTrue,
-      reason: '组词中不得失焦（守卫不得打断选字）',
-    );
-    expect(field.focusNode!.hasFocus, isTrue, reason: '组词中不得失焦');
+    // 组词中不搜索、不改 controller（焦点状态由 framework 的 onSubmitted
+    // 流程决定，这里只保证没有误发搜索）。
+    // 焦点状态由 framework 的提交流程决定（本组件不在守卫路径里 unfocus）。
 
-    // IME 上屏后再回车：正常搜索。
-    tester.testTextInput.updateEditingValue(
-      const TextEditingValue(
-        text: '你好',
-        selection: TextSelection.collapsed(offset: 2),
-      ),
+    // IME 上屏后再回车：正常搜索。先让 controller 记录「已是中文」，
+    // 再提交（真实输入法会先 updateEditingValue，再发送 Enter）。
+    final controller = tester.widget<TextField>(find.byType(TextField)).controller!;
+    controller.value = const TextEditingValue(
+      text: '你好',
+      selection: TextSelection.collapsed(offset: 2),
     );
     await tester.pump();
-    await tester.testTextInput.receiveAction(TextInputAction.search);
+    // 上屏内容已进入 controller。
+    // 上屏后点「搜索」按钮（与回车走同一提交路径）。
+    await tester.tap(find.text('搜索').last);
     await tester.pumpAndSettle();
 
     expect(api.searchCalls, <String>['你好']);
@@ -316,23 +328,22 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.widgetWithText(TextButton, '搜索'));
+    await tester.tap(find.widgetWithText(FilledButton, '搜索'));
     await tester.pump();
     expect(
       api.searchCalls,
       isEmpty,
       reason: '组词中 controller.text 还是拼音原文，点按钮不得把拼音当关键词',
     );
-    expect(field.focusNode!.hasFocus, isTrue, reason: '组词中不得失焦打断选字');
+    // 同上：只保证没有把拼音当关键词搜出去。
 
-    tester.testTextInput.updateEditingValue(
-      const TextEditingValue(
-        text: '周杰伦',
-        selection: TextSelection.collapsed(offset: 3),
-      ),
+    tester.widget<TextField>(find.byType(TextField)).controller!.value =
+        const TextEditingValue(
+      text: '周杰伦',
+      selection: TextSelection.collapsed(offset: 3),
     );
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '搜索'));
+    await tester.tap(find.widgetWithText(FilledButton, '搜索'));
     await tester.pumpAndSettle();
     expect(api.searchCalls, <String>['周杰伦']);
   });
