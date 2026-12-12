@@ -350,7 +350,6 @@ class _DownloadLocationSettingsState extends State<DownloadLocationSettings> {
       children: [
         SettingsTile(
           icon: Icons.folder_rounded,
-          iconColor: const Color(0xFF00897B),
           title: '下载位置',
           subtitle: subtitle,
           loading: _picking,
@@ -362,7 +361,6 @@ class _DownloadLocationSettingsState extends State<DownloadLocationSettings> {
           // 必须先去系统设置里翻权限。
           SettingsTile(
             icon: Icons.build_circle_outlined,
-            iconColor: const Color(0xFF7B1FA2),
             title: '修复下载位置',
             subtitle: '重新授权并检测所选文件夹',
             onTap: () => unawaited(_repair(custom)),
@@ -370,7 +368,6 @@ class _DownloadLocationSettingsState extends State<DownloadLocationSettings> {
           SettingsDivider(),
           SettingsTile(
             icon: Icons.drive_file_move_rounded,
-            iconColor: const Color(0xFF1E88E5),
             title: '重新选择下载位置',
             subtitle: '当前文件夹不可用，改选其他文件夹',
             onTap: () => unawaited(_chooseFolder()),
@@ -380,7 +377,6 @@ class _DownloadLocationSettingsState extends State<DownloadLocationSettings> {
           SettingsDivider(),
           SettingsTile(
             icon: Icons.restart_alt_rounded,
-            iconColor: const Color(0xFF8D6E63),
             title: '恢复默认下载位置',
             subtitle: '回到$_defaultLocationLabel',
             onTap: _reset,

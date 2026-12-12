@@ -113,7 +113,6 @@ class _DownloadNameTemplateSettingsState
   Widget build(BuildContext context) {
     return SettingsTile(
       icon: Icons.drive_file_rename_outline_rounded,
-      iconColor: const Color(0xFF00897B),
       title: '下载文件名',
       subtitle: _subtitle,
       loading: _saving,

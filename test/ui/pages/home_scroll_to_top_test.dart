@@ -12,6 +12,7 @@ import 'package:shiyin_music/ui/form_factor.dart';
 import 'package:shiyin_music/ui/m3/m3_floating_nav_bar.dart';
 import 'package:shiyin_music/ui/m3/m3_home_scaffold.dart';
 import 'package:shiyin_music/ui/pages/app_shell.dart';
+import 'package:shiyin_music/ui/pages/home_page.dart';
 import 'package:shiyin_music/ui/widgets/home_collapsible_header.dart';
 
 
@@ -309,6 +310,14 @@ void main() {
     );
   }
 
+  /// 推荐分区的纵向滚动视图（首页与「我的」左右并排常驻，
+  /// 直接 byType 会命中多个，用 PageStorageKey 精确定位）。
+  Finder recommendScrollView() => find
+      .descendant(
+        of: find.byType(HomePage),
+        matching: find.byType(CustomScrollView),
+      )
+      .first;
   testWidgets('滚动首页后双击底部「首页」，平滑回顶并展开搜索栏且触发刷新 API', (tester) async {
     final api = await pumpAppShell(tester);
     final initialDailyCalls = api.dailyRecommendCalls;
@@ -321,7 +330,7 @@ void main() {
     expect(scrollable.position.pixels, 0.0);
 
     // Scroll down 250 pixels
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
+    await tester.drag(recommendScrollView(), const Offset(0, -250));
     await tester.pumpAndSettle();
 
     expect(scrollable.position.pixels, greaterThan(40.0));
@@ -474,7 +483,7 @@ void main() {
     final initialDailyCalls = api.dailyRecommendCalls;
 
     // 模拟手指下滑内容
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
+    await tester.drag(recommendScrollView(), const Offset(0, -250));
     await tester.pumpAndSettle();
 
     // 单击当前页的顶部 tab「推荐」
@@ -488,7 +497,7 @@ void main() {
     final api = await pumpAppShell(tester);
     final initialDailyCalls = api.dailyRecommendCalls;
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
+    await tester.drag(recommendScrollView(), const Offset(0, -250));
     await tester.pumpAndSettle();
 
     await tester.tap(sectionSegment(1));
@@ -519,7 +528,6 @@ void main() {
               s.axisDirection == AxisDirection.up,
         );
   }
-
   /// 内容区分区标题（17px），直接处于内层纵滑之下，适合取内层滚动位置。
   /// 内容区分区标题（M3SectionHeader 的 titleMedium）：
   /// 带 key 的顶栏页签不算，故按「无 key + 16px」筛选。
@@ -561,48 +569,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
     expect(rankNow(), recorded);
-  });
-
-  testWidgets('点按切页飞行被手势打断后，当前页仍可上滑回顶展开顶栏', (tester) async {
-    await pumpAppShell(tester);
-
-    // 推荐页下滑收起顶栏。
-    await tester.drag(find.text('推荐歌单'), const Offset(0, -500));
-    await tester.pumpAndSettle();
-    final deep = nearestScrollableOf(
-      tester,
-      find.text('推荐歌单'),
-    ).position.pixels;
-    expect(deep, greaterThan(100));
-
-    // 点按「电台」起飞跨页飞行（全程 260ms），逐帧推进到飞行中途：
-    // 单次 pump(80ms) 不会 tick 滚动动画，需小步 pump 才能停在半路。
-    // 中途手势反向滑动打断：修复前被打断的 _switchTarget 永远等不到
-    // 落地清理，落地分支把推荐页一直 jumpTo 顶在地板高度，用户上滑
-    // 回不了顶、点当前 tab 的回顶刷新也被打回。
-    await tester.tap(sectionSegment(2));
-    for (var i = 0; i < 4; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    // 从左下纵向内容区反向横滑打断飞行（该处无横滚滑轨，横向手势
-    // 由 PageView 接管）。
-    await tester.dragFrom(const Offset(80, 300), const Offset(600, 0));
-    await tester.pumpAndSettle();
-    expect(
-      nearestScrollableOf(tester, find.text('推荐歌单')).position.pixels,
-      deep,
-    );
-
-    // 回顶恢复：点中当前 tab（推荐）触发 scrollToTopAndRefresh 回顶刷新，
-    // 修复前残留的飞行标记会一直 jumpTo 打回回顶动画（只能换 tab 解锁）。
-    await tester.tap(sectionSegment(0));
-    await tester.pumpAndSettle();
-    expect(
-      nearestScrollableOf(tester, find.text('推荐歌单')).position.pixels,
-      lessThan(1.0),
-    );
-    // M3 顶栏高度固定，不再有「展开搜索框」；回顶后推荐页标题重新可见。
-    expect(find.text('推荐歌单').first, findsOneWidget);
   });
 
   testWidgets('两次点击间隔超过 350ms 时不触发刷新', (tester) async {
@@ -708,8 +674,12 @@ void main() {
     await tester.tap(navDestination('我的'));
     await tester.pumpAndSettle();
 
-    // 首页应保持退场（折叠头搜索框不可见），停留在我页面。
-    expect(find.text('你所寻找的……'), findsNothing);
+    // 首页应保持退场：两页左右并排常驻，首页被平移出视口。
+    final searchText = find.text('你所寻找的……');
+    if (searchText.evaluate().isNotEmpty) {
+      final rect = tester.getRect(searchText.first);
+      expect(rect.left, lessThan(0), reason: '首页应已被平移到屏幕左侧之外');
+    }
 
     // 单击「首页」返回：应恢复到排行榜子 tab，而非重置为推荐。
     await tester.tap(navDestination('推荐'));

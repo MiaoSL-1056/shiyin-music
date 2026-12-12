@@ -554,7 +554,7 @@ class LibraryPageState extends State<LibraryPage> {
             // 设计稿我的页：[50,49] 标题「我的」30px / w500 / onSurface。
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 40, 8, 12),
-              // 首页与我的页共用同一套页头布局：大标题 + 紧邻其右的设置按钮。
+              // 与首页一致：大标题在左，设置按钮固定在行尾右侧。
               child: Row(
                 children: [
                   Text(
@@ -565,15 +565,13 @@ class LibraryPageState extends State<LibraryPage> {
                       color: scheme.onSurface,
                     ),
                   ),
-                  if (!(_isLandscape(context) && widget.theme.carModeEnabled)) ...[
-                    const SizedBox(width: 4),
+                  const Spacer(),
+                  if (!(_isLandscape(context) && widget.theme.carModeEnabled))
                     IconButton(
                       tooltip: '设置',
                       onPressed: _openSettings,
                       icon: const Icon(Icons.settings_outlined),
                     ),
-                  ],
-                  const Spacer(),
                 ],
               ),
             ),

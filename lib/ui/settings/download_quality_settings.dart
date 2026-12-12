@@ -173,7 +173,6 @@ class _DownloadQualitySettingsState extends State<DownloadQualitySettings> {
   Widget build(BuildContext context) {
     return SettingsTile(
       icon: Icons.graphic_eq_rounded,
-      iconColor: const Color(0xFF5E35B1),
       title: '下载音质',
       subtitle: _subtitle,
       loading: _saving,

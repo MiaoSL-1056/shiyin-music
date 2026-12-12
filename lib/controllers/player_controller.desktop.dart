@@ -225,7 +225,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
     if (enabled) {
       final hasPermission = await _desktopLyrics.checkPermission();
       if (!hasPermission) {
-        debugPrint('[时音][桌面歌词] 开启失败：checkPermission=false');
+        debugPrint('[KGGGB][桌面歌词] 开启失败：checkPermission=false');
         desktopLyricsEnabled = false;
         await prefs.setBool(_desktopLyricsEnabledSettingKey, false);
         notifyListeners();
@@ -342,7 +342,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
     if (!shown) {
       _desktopLyricsShown = false;
       debugPrint(
-        '[时音][桌面歌词] 悬浮窗创建失败：检查 desktop_multi_window/window_manager 插件注册与窗口权限',
+        '[KGGGB][桌面歌词] 悬浮窗创建失败：检查 desktop_multi_window/window_manager 插件注册与窗口权限',
       );
     } else {
       // 原生设置在每次 ACTION_UPDATE_SETTINGS 时已落盘、onCreate 恢复，
@@ -507,7 +507,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
       _desktopLyricsSettingsVersion,
     );
     debugPrint(
-      '[时音][桌面歌词] 设置已保存 opacity=${settings.opacity} '
+      '[KGGGB][桌面歌词] 设置已保存 opacity=${settings.opacity} '
       'fontSize=${settings.fontSize}',
     );
     notifyListeners();
@@ -579,7 +579,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
       case 'lyricOffsetReset':
         unawaited(resetLyricOffset());
       default:
-        debugPrint('[时音][player] 未知桌面歌词播控指令: $action');
+        debugPrint('[KGGGB][player] 未知桌面歌词播控指令: $action');
     }
   }
 

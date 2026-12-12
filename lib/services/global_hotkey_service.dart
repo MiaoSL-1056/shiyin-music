@@ -159,7 +159,7 @@ class GlobalHotkeyService extends ChangeNotifier {
             onKeyDown: () => _onAction(action),
           );
         } catch (error) {
-          debugPrint('[时音][global-shortcuts] 注册失败 ${binding.label}: $error');
+          debugPrint('[KGGGB][global-shortcuts] 注册失败 ${binding.label}: $error');
           _errors[action] = error;
         }
       }

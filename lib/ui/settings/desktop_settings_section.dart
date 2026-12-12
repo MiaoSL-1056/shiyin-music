@@ -32,7 +32,6 @@ class DesktopSettingsSection extends StatelessWidget {
             SettingsDivider(),
             SettingsTile(
               icon: Icons.keyboard_rounded,
-              iconColor: const Color(0xFF5C6BC0),
               title: '键盘快捷键',
               subtitle: '查看与修改播放快捷键',
               onTap: () => Navigator.of(context).push(
@@ -44,7 +43,6 @@ class DesktopSettingsSection extends StatelessWidget {
             SettingsDivider(),
             SettingsTile(
               icon: Icons.crop_square_rounded,
-              iconColor: const Color(0xFF7CB342),
               title: '重置窗口',
               subtitle: '恢复默认窗口大小并居中',
               onTap: () => unawaited(DesktopWindow.resetToDefault()),
@@ -99,7 +97,6 @@ class _CloseToTraySwitchState extends State<CloseToTraySwitch> {
   Widget build(BuildContext context) {
     return SettingsSwitchTile(
       icon: Icons.window_rounded,
-      iconColor: const Color(0xFF00B0FF),
       title: '关闭时最小化到托盘',
       subtitle: '点关闭按钮时隐藏到系统托盘，音乐不断',
       value: _closeToTray,
@@ -164,7 +161,6 @@ class _AutoStartSwitchState extends State<AutoStartSwitch> {
   Widget build(BuildContext context) {
     return SettingsSwitchTile(
       icon: Icons.rocket_launch_rounded,
-      iconColor: const Color(0xFF3949AB),
       title: '登录时自动启动',
       subtitle: '登录系统时自动启动时音',
       value: _enabled,

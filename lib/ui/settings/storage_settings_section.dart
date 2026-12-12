@@ -55,7 +55,6 @@ class StorageSettingsSection extends StatelessWidget {
     children.add(
       SettingsTile(
         icon: Icons.storage_rounded,
-        iconColor: const Color(0xFF009688),
         title: '缓存管理',
         subtitle: '查看和清理缓存',
         onTap: onOpenManager,
@@ -92,7 +91,6 @@ class _SaveLyricsFileTile extends StatelessWidget {
       builder: (context, _) {
         return SettingsSwitchTile(
           icon: Icons.lyrics_outlined,
-          iconColor: const Color(0xFF7E57C2),
           title: '同时保存 LRC 歌词',
           subtitle: '下载时额外保留一份同名歌词文件；内嵌失败会自动保存',
           value: downloads.saveLyricsFile,

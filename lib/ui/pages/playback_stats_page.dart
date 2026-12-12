@@ -118,21 +118,18 @@ class _StatsContent extends StatelessWidget {
           children: [
             _StatRow(
               icon: Icons.play_circle_outline_rounded,
-              iconColor: Theme.of(context).colorScheme.primary,
               title: '累计播放',
               value: '${stats.totalPlays} 次',
             ),
             const _StatsDivider(),
             _StatRow(
               icon: Icons.timer_outlined,
-              iconColor: Theme.of(context).colorScheme.primary,
               title: '累计听歌时长',
               value: stats.formattedListenTime,
             ),
             const _StatsDivider(),
             _StatRow(
               icon: Icons.calendar_today_outlined,
-              iconColor: Theme.of(context).colorScheme.primary,
               title: '首次播放',
               value: stats.firstPlayDate == null
                   ? '—'
@@ -228,13 +225,11 @@ class _StatsCard extends StatelessWidget {
 class _StatRow extends StatelessWidget {
   const _StatRow({
     required this.icon,
-    required this.iconColor,
     required this.title,
     required this.value,
   });
 
   final IconData icon;
-  final Color iconColor;
   final String title;
   final String value;
 
@@ -246,7 +241,11 @@ class _StatRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 32,
-            child: Icon(icon, size: 22, color: iconColor),
+            child: Icon(
+              icon,
+              size: 22,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -261,7 +260,7 @@ class _StatRow extends StatelessWidget {
             value,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.w800,
-              color: iconColor,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
         ],

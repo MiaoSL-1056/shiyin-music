@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// 页面切换动画（首页 ↔ 我的）。
+/// 首页 ↔ 我的 的左右平移切换（两页首尾相接）。
 ///
-/// 旧实现直接切换 `IndexedStack` 的 index，没有任何过渡，观感是「闪一下」。
-/// 这里在保留页面常驻（状态与滚动位置不丢）的前提下加**淡入 + 轻侧移**：
-/// - 进入页：透明度 0→1（180ms）、水平位移 24dp→0（260ms，`easeOutCubic`）；
-/// - 离开页：不做退场动画（直接隐藏），避免两层同时半透明时内容叠影；
-/// - 可中断：连续点击会从当前进度继续，不会跳帧。
-///
-/// 之所以不用 `AnimatedSwitcher`：它会销毁旧子树，导致滚动位置与页面
-/// 状态丢失（首页收折头、排行榜懒加载都会被重置）。
+/// 要求与实现：
+/// - **左右平移**：不再是淡入，整页水平滑动。首页在左（index 0）、我在右
+///   （index 1）；切到「我的」时容器整体左移一屏，于是「首页的右侧」与
+///   「我的的左侧」在时间上首尾相接，像两张连续的纸。
+/// - **非线性运动**：`easeInOutCubicEmphasized`（起步慢、中段快、收尾缓），
+///   比线性更有重量感。
+/// - **不影响标题与设置按钮**：页面内容自带页头，但本组件只负责内容区；
+///   页头由各页面内部固定，平移时不会跟着跑（见 AppShell 的用法注释）。
+/// - **反转方向同样生效**：从「我的」回「首页」时整体右移，方向相反。
 class M3PageSwitcher extends StatefulWidget {
   const M3PageSwitcher({
     super.key,
@@ -28,18 +29,14 @@ class _M3PageSwitcherState extends State<M3PageSwitcher>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 260),
+    duration: const Duration(milliseconds: 380),
     value: 1,
   );
-  late final Animation<double> _fade = CurvedAnimation(
+
+  late final Animation<double> _pos = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0, .7, curve: Curves.easeOut),
-  );
-  late final Animation<Offset> _slide = Tween<Offset>(
-    begin: const Offset(.06, 0),
-    end: Offset.zero,
-  ).animate(
-    CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    // M3 的 emphasized 曲线：起步缓、中段加速、收尾缓。
+    curve: const Cubic(0.2, 0.0, 0.0, 1.0),
   );
 
   @override
@@ -58,22 +55,34 @@ class _M3PageSwitcherState extends State<M3PageSwitcher>
 
   @override
   Widget build(BuildContext context) {
-    return IndexedStack(
-      index: widget.index,
-      children: [
-        for (var i = 0; i < widget.children.length; i++)
-          // 只有当前页参与进场动画；其余页原样保留（状态不丢）。
-          if (i == widget.index)
-            FadeTransition(
-              opacity: _fade,
-              child: SlideTransition(
-                position: _slide,
-                child: RepaintBoundary(child: widget.children[i]),
+    final width = MediaQuery.sizeOf(context).width;
+    return AnimatedBuilder(
+      animation: _pos,
+      builder: (context, _) {
+        // 目标位移 = -index * 屏宽；切换途中在两个位置之间插值。
+        final t = _pos.value;
+        final offset = -widget.index * width * t;
+        return ClipRect(
+          child: Transform.translate(
+            offset: Offset(offset, 0),
+            child: OverflowBox(
+              alignment: Alignment.centerLeft,
+              minWidth: width * widget.children.length,
+              maxWidth: width * widget.children.length,
+              child: SizedBox(
+                width: width * widget.children.length,
+                height: double.infinity,
+                child: Row(
+                  children: [
+                    for (final child in widget.children)
+                      SizedBox(width: width, child: child),
+                  ],
+                ),
               ),
-            )
-          else
-            widget.children[i],
-      ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

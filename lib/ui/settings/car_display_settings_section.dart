@@ -52,7 +52,6 @@ class CarDisplaySettingsSection extends StatelessWidget {
           children: [
             SettingsTile(
               icon: Icons.aspect_ratio_rounded,
-              iconColor: const Color(0xFF5C6BC0),
               title: '界面缩放',
               subtitle: carDisplayScaleLabel(theme.carDisplayScale),
               onTap: () => _selectScale(context),
@@ -68,7 +67,6 @@ class CarDisplaySettingsSection extends StatelessWidget {
                 animation: player!,
                 builder: (context, _) => SettingsTile(
                   icon: Icons.fullscreen_rounded,
-                  iconColor: const Color(0xFF3949AB),
                   title: '播放页版式',
                   subtitle:
                       '${player!.carPlayerLayout.label} · '
@@ -80,7 +78,6 @@ class CarDisplaySettingsSection extends StatelessWidget {
             ],
             SettingsTile(
               icon: Icons.vertical_align_top_rounded,
-              iconColor: const Color(0xFF00897B),
               title: '顶部安全留白',
               subtitle: _marginSubtitle(theme.carMarginTop, '为顶部悬浮状态栏让位'),
               onTap: () => _editMargin(context, top: true),
@@ -88,7 +85,6 @@ class CarDisplaySettingsSection extends StatelessWidget {
             const SettingsDivider(),
             SettingsTile(
               icon: Icons.vertical_align_bottom_rounded,
-              iconColor: const Color(0xFF26A69A),
               title: '底部安全留白',
               subtitle: _marginSubtitle(theme.carMarginBottom, '为底部悬浮条让位'),
               onTap: () => _editMargin(context, top: false),
@@ -96,7 +92,6 @@ class CarDisplaySettingsSection extends StatelessWidget {
             const SettingsDivider(),
             SettingsTile(
               icon: Icons.restart_alt_rounded,
-              iconColor: const Color(0xFFEF6C00),
               title: '恢复默认车机显示',
               subtitle: theme.hasCustomCarDisplay
                   ? '缩放 100%、上下留白 0'

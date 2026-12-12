@@ -137,7 +137,7 @@ class NetworkMonitor {
       try {
         return await override(timeout);
       } catch (error) {
-        debugPrint('[时音][net] 探测注入实现抛错，按不可达处理: $error');
+        debugPrint('[KGGGB][net] 探测注入实现抛错，按不可达处理: $error');
         return false;
       }
     }

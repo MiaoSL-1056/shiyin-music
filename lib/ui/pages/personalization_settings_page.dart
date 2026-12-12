@@ -158,7 +158,6 @@ class _PersonalizationSettingsPageState
                     const SettingsDivider(),
                     SettingsTile(
                       icon: Icons.delete_outline_rounded,
-                      iconColor: colorScheme.error,
                       title: '移除背景图',
                       titleColor: colorScheme.error,
                       onTap: _pickingBackgroundImage
@@ -176,7 +175,6 @@ class _PersonalizationSettingsPageState
                 children: [
                   SettingsTile(
                     icon: Icons.text_fields_rounded,
-                    iconColor: const Color(0xFF3F51B5),
                     title: '字体大小',
                     subtitle: fontScaleLabel(tc.fontScale),
                     onTap: () => _selectFontScale(context),
@@ -184,7 +182,6 @@ class _PersonalizationSettingsPageState
                   const SettingsDivider(),
                   SettingsTile(
                     icon: Icons.music_note_rounded,
-                    iconColor: const Color(0xFF5E35B1),
                     title: '首页识曲图标',
                     subtitle: tc.homeIdentifyIconStyle.label,
                     onTap: () => _selectIdentifyIconStyle(context),
@@ -194,7 +191,6 @@ class _PersonalizationSettingsPageState
                   // 界面先落在哪一页；下次冷启动生效。
                   SettingsTile(
                     icon: Icons.rocket_launch_rounded,
-                    iconColor: const Color(0xFF00897B),
                     title: '启动页面',
                     subtitle: tc.startupPage.label,
                     onTap: () => _selectStartupPage(context),
@@ -204,7 +200,6 @@ class _PersonalizationSettingsPageState
                   // 改动前的「我的页底部折叠分组」，喜欢的用户可在这里打开。
                   SettingsSwitchTile(
                     icon: Icons.cloud_rounded,
-                    iconColor: const Color(0xFF3378FF),
                     title: '云盘入口并入快捷区',
                     subtitle: '关闭时在「我的」页底部单独显示（默认）；打开后并入顶部快捷区',
                     value: tc.libraryCloudInQuickGrid,
@@ -214,7 +209,6 @@ class _PersonalizationSettingsPageState
                     const SettingsDivider(),
                     SettingsSwitchTile(
                       icon: Icons.screen_rotation_rounded,
-                      iconColor: const Color(0xFF00897B),
                       title: '横屏模式',
                       subtitle: '允许手机横屏时自动旋转（平板默认开启）',
                       value: tc.landscapeEnabled,
@@ -228,7 +222,6 @@ class _PersonalizationSettingsPageState
                     const SettingsDivider(),
                     SettingsSwitchTile(
                       icon: Icons.directions_car_rounded,
-                      iconColor: const Color(0xFFFF6F00),
                       title: '车机模式',
                       subtitle: '横屏时使用左侧播放面板布局并放大文字',
                       value: tc.carModeEnabled,

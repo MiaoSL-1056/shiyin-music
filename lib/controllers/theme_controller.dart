@@ -151,7 +151,7 @@ class ThemeController extends ChangeNotifier {
   ];
 
   /// 项目默认种子色（新 Logo 金）。
-  static const defaultSeedColor = Color(0xFF6750A4);
+  static const defaultSeedColor = Color(0xFF00BCD4);
 
   Color _seedColor = defaultSeedColor;
   ThemeMode _themeMode = ThemeMode.system;
@@ -894,7 +894,7 @@ class ThemeController extends ChangeNotifier {
       // 回滚已写入的构图键。回滚本身也可能失败（prefs 整体不可用）：
       // 那只能接受「旧图 + 新构图」并在日志里留下证据，不能假装成功。
       if (!await _persistBackgroundCrop(previousCrop)) {
-        debugPrint('[时音][背景] 构图回滚失败，重启后旧图可能沿用新构图');
+        debugPrint('[KGGGB][背景] 构图回滚失败，重启后旧图可能沿用新构图');
       }
       await deleteBackgroundImageFile(permanentPath);
       throw BackgroundImageException('背景图保存失败，请重试');

@@ -24,6 +24,7 @@ class M3HomeScaffold extends StatelessWidget {
     this.trailing,
     this.onIdentify,
     this.onSearchWithQuery,
+    this.pinnedUnderTabs,
   });
 
   final String title;
@@ -39,6 +40,9 @@ class M3HomeScaffold extends StatelessWidget {
 
   /// 首页胶囊内直接提交的关键词。
   final ValueChanged<String>? onSearchWithQuery;
+
+  /// 固定在分类页签正下方、不参与滚动的区域（如「猜你喜欢」）。
+  final Widget? pinnedUnderTabs;
 
   static const List<(String, IconData)> _sections = [
     ('推荐', Icons.auto_awesome_outlined),
@@ -62,6 +66,9 @@ class M3HomeScaffold extends StatelessWidget {
               onSearch: onSearch,
               onIdentify: onIdentify,
               onSettings: onSettings,
+              // 不在本页做「首页↔我的」的平移：那由 M3PageSwitcher 负责，
+              // 这里保持分区内部的上下滑。
+              titleAxis: Axis.vertical,
               onSearchWithQuery: onSearchWithQuery,
               showSearch: true,
             ),
@@ -77,6 +84,7 @@ class M3HomeScaffold extends StatelessWidget {
               selectedIndex: sectionIndex,
               onSelected: onSectionSelected,
             ),
+            if (pinnedUnderTabs != null) pinnedUnderTabs!,
             Expanded(
               child: Padding(
                 // 底部让出悬浮底栏（64 + 16）的空间。
@@ -125,7 +133,7 @@ class _SectionTabs extends StatelessWidget {
     final expanded = MediaQuery.sizeOf(context).width >= 840;
     return Padding(
       // 下方留白：与悬浮底栏高度对齐，上滑时内容不会被底栏压住。
-      padding: EdgeInsets.fromLTRB(expanded ? 24 : 16, 0, expanded ? 24 : 16, 16),
+      padding: EdgeInsets.fromLTRB(expanded ? 24 : 16, 0, expanded ? 24 : 16, 8),
       child: Row(
         children: [
           for (final (i, item) in sections.indexed)

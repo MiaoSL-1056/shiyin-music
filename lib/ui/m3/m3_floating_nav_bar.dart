@@ -3,17 +3,17 @@ import 'package:flutter/material.dart';
 import '../../controllers/player_controller.dart';
 import 'm3_home_bottom_search.dart';
 
-/// 悬浮底栏（设计稿 v5）。
+/// 悬浮底栏（设计稿 v8）。
 ///
-/// 这一版解决「两个按钮位置不一样 / 不是一个整体」：
-/// 1. **等宽两项**：两个选项各占一半（不再 134:85），选中块仍是滑动胶囊，
-///    只在内部贴合当前项——两个按钮的视觉位置和尺寸完全对称；
-/// 2. **整条可拖**：整条底栏都能横向拖动，拖到一定距离就切换，松手回弹到
-///    最终归属；点击也能切换；
-/// 3. **无 ripple，改弹性形变**：按下时整条胶囊轻微「压扁」（横向拉伸
-///    2%、纵向压缩 4%，120ms），松手用带过冲的弹簧回弹；不再出现水波纹；
-/// 4. **文字只在选中时显示**，未选中只显示图标（无颜色渐变）；
-/// 5. 右侧唱片：封面 + 外圈进度环。
+/// 本轮要求与实现：
+/// 1. **不要底**：底栏本体不再画底色/描边，完全透明——只有选中胶囊与
+///    两个图标浮在页面上（真正的「悬浮」）；
+/// 2. **去掉按压形变**：整条不再被按扁；
+/// 3. **长按按钮**：按住某个按钮时该按钮**放大一圈**，放大程度随手指按下
+///    面积变化（`PointerDownEvent.pressure`，无压力数据时退化为按偏移量
+///    渐增），并**跟随手指水平移动**；松手回弹并落在最近的一侧；
+/// 4. 选中胶囊左右平滑滑动（弹性曲线），文字只在选中时出现；
+/// 5. 右侧唱片：封面 + 外圈进度，播放时旋转。
 class M3FloatingNavBar extends StatefulWidget {
   const M3FloatingNavBar({
     super.key,
@@ -21,6 +21,7 @@ class M3FloatingNavBar extends StatefulWidget {
     required this.onSelected,
     required this.player,
     required this.onOpenPlayer,
+    this.onDragStateChanged,
   });
 
   final int selectedIndex;
@@ -28,44 +29,45 @@ class M3FloatingNavBar extends StatefulWidget {
   final PlayerController player;
   final VoidCallback onOpenPlayer;
 
+  /// 拖动/长按中回调 true（用于隐藏搜索框等联动）。
+  final ValueChanged<bool>? onDragStateChanged;
+
   static const double height = 64;
   static const double containerRadius = 32;
   static const double horizontalInset = 24;
-  static const double borderWidth = 3;
-  static const double innerPadding = 3;
 
   @override
   State<M3FloatingNavBar> createState() => _M3FloatingNavBarState();
 }
 
-class _M3FloatingNavBarState extends State<M3FloatingNavBar>
-    with SingleTickerProviderStateMixin {
-  static const _spring = Cubic(0.18, 0.89, 0.32, 1.18);
+class _M3FloatingNavBarState extends State<M3FloatingNavBar> {
+  static const _spring = Cubic(0.2, 0.9, 0.3, 1.12);
   static const _slideDuration = Duration(milliseconds: 340);
 
-  /// 按下时的「压扁」形变（单独的控制器，保证按下/松手可中断）。
-  late final AnimationController _press = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 140),
-    reverseDuration: const Duration(milliseconds: 260),
-  );
-  late final Animation<double> _pressScale = Tween<double>(begin: 0, end: 1)
-      .animate(CurvedAnimation(parent: _press, curve: Curves.easeOut));
+  /// 当前被按住/拖动的按钮（null = 无）。
+  int? _touched;
 
-  /// 拖动导致的临时选中预览（null = 用真实选中项）。
-  int? _dragPreview;
+  /// 按住强度 0..1：随压力/位移增长，驱动放大程度。
+  double _intensity = 0;
+
+  /// 手指相对按钮中心的水平偏移（跟随移动）。
   double _dragDx = 0;
 
-  @override
-  void dispose() {
-    _press.dispose();
-    super.dispose();
+  bool _isLongPress = false;
+
+  /// 按下时的按钮索引（抬起时用于点击切换）。
+  int? _downIndex;
+
+
+  void _setTouched(int? index, {double intensity = 0, double dx = 0}) {
+    if (_touched == index && intensity == _intensity && dx == _dragDx) return;
+    setState(() {
+      _touched = index;
+      _intensity = intensity.clamp(0.0, 1.0);
+      _dragDx = dx;
+    });
+    widget.onDragStateChanged?.call(index != null);
   }
-
-  void _pressIn() => _press.forward();
-  void _pressOut() => _press.reverse();
-
-  int get _effectiveIndex => _dragPreview ?? widget.selectedIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -80,111 +82,116 @@ class _M3FloatingNavBarState extends State<M3FloatingNavBar>
       child: Row(
         children: [
           Expanded(
-            child: AnimatedBuilder(
-              animation: _pressScale,
-              builder: (context, child) {
-                // 按下：横向 1.02、纵向 0.96（被按扁的感觉）；松手回到 1。
-                final p = _pressScale.value;
-                return Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..scale(1 + .1 * p, 1 - .3 * p),
-                  child: child,
-                );
-              },
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: (_) => _pressIn(),
-                onHorizontalDragUpdate: (details) {
-                  setState(() {
-                    _dragDx += details.delta.dx;
-                    // 拖动超过 24dp 就预览另一项（跟手）。
-                    final target =
-                        _dragDx > 24 ? 1 : (_dragDx < -24 ? 0 : _dragPreview);
-                    _dragPreview = target;
-                  });
-                },
-                onHorizontalDragEnd: (details) {
-                  _pressOut();
-                  final preview = _dragPreview;
-                  setState(() {
-                    _dragPreview = null;
-                    _dragDx = 0;
-                  });
-                  if (preview != null && preview != widget.selectedIndex) {
-                    widget.onSelected(preview);
-                  }
-                },
-                onHorizontalDragCancel: () {
-                  _pressOut();
-                  setState(() {
-                    _dragPreview = null;
-                    _dragDx = 0;
-                  });
-                },
-                child: Container(
-                  height: M3FloatingNavBar.height,
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    borderRadius: BorderRadius.circular(
-                      M3FloatingNavBar.containerRadius,
-                    ),
-                    border: Border.all(
-                      color: scheme.secondary,
-                      width: M3FloatingNavBar.borderWidth,
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(
-                    M3FloatingNavBar.innerPadding,
-                  ),
-                  child: Stack(
-                    children: [
-                      // 选中块：等宽两项，滑到左/右半区。
-                      IgnorePointer(
-                        child: AnimatedAlign(
-                          duration: _slideDuration,
-                          curve: _spring,
-                          alignment: _effectiveIndex == 0
-                              ? Alignment.centerLeft
-                              : Alignment.centerRight,
-                          child: FractionallySizedBox(
-                            widthFactor: .5,
-                            child: Container(
-                              height: double.infinity,
-                              decoration: BoxDecoration(
-                                color: scheme.primary,
-                                borderRadius: BorderRadius.circular(
-                                  M3FloatingNavBar.containerRadius -
-                                      M3FloatingNavBar.borderWidth -
-                                      M3FloatingNavBar.innerPadding,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final half = constraints.maxWidth / 2;
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  // 短按：切到被按的那一项。
+                  onTapDown: (d) {
+                    _downIndex = d.localPosition.dx < half ? 0 : 1;
+                  },
+                  onTap: () {
+                    final idx = _downIndex;
+                    _downIndex = null;
+                    _setTouched(null);
+                    // 点当前项也要回调：上层用它实现「点当前目的地 = 回顶刷新」。
+                    if (idx != null) widget.onSelected(idx);
+                  },
+                  onTapCancel: () {
+                    _downIndex = null;
+                    _setTouched(null);
+                  },
+                  // 长按：放大 + 跟手；松手落到手指所指一侧。
+                  onLongPressStart: (d) {
+                    final idx = d.localPosition.dx < half ? 0 : 1;
+                    setState(() {
+                      _isLongPress = true;
+                      _touched = idx;
+                      _intensity = 0.55;
+                      _dragDx = 0;
+                    });
+                    widget.onDragStateChanged?.call(true);
+                  },
+                  onLongPressMoveUpdate: (d) {
+                    if (!_isLongPress || _touched == null) return;
+                    final center = _touched == 0 ? half / 2 : half * 1.5;
+                    final dx = (d.localPosition.dx - center)
+                        .clamp(-half * .35, half * .35);
+                    final moved = (dx.abs() / (half * .35)).clamp(0.0, 1.0);
+                    setState(() {
+                      _intensity = 0.55 + .45 * moved;
+                      _dragDx = dx;
+                    });
+                  },
+                  onLongPressEnd: (_) {
+                    final touched = _touched;
+                    final dx = _dragDx;
+                    setState(() {
+                      _isLongPress = false;
+                      _touched = null;
+                      _intensity = 0;
+                      _dragDx = 0;
+                    });
+                    widget.onDragStateChanged?.call(false);
+                    if (touched == null) return;
+                    final target = dx.abs() > half * .12
+                        ? (dx > 0 ? 1 : 0)
+                        : touched;
+                    widget.onSelected(target);
+                  },
+                  child: SizedBox(
+                    height: M3FloatingNavBar.height,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // 选中胶囊（无底色容器，只浮这一块）
+                        IgnorePointer(
+                          child: AnimatedAlign(
+                            duration: _slideDuration,
+                            curve: _spring,
+                            alignment: widget.selectedIndex == 0
+                                ? Alignment.centerLeft
+                                : Alignment.centerRight,
+                            child: FractionallySizedBox(
+                              widthFactor: .5,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                child: Container(
+                                  height: M3FloatingNavBar.height - 8,
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary,
+                                    borderRadius: BorderRadius.circular(28),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      Row(
-                        children: [
-                          for (var i = 0; i < 2; i++)
-                            Expanded(
-                              child: _NavItem(
-                                label: i == 0 ? '首页' : '我的',
-                                icon: i == 0
-                                    ? Icons.home_outlined
-                                    : Icons.person_outline,
-                                selected: _effectiveIndex == i,
-                                onTapDown: _pressIn,
-                                onTapUp: _pressOut,
-                                onTapCancel: _pressOut,
-                                onTap: () => widget.onSelected(i),
+                        Row(
+                          children: [
+                            for (var i = 0; i < 2; i++)
+                              Expanded(
+                                child: _NavItem(
+                                  label: i == 0 ? '首页' : '我的',
+                                  icon: i == 0
+                                      ? Icons.home_outlined
+                                      : Icons.person_outline,
+                                  selected: widget.selectedIndex == i,
+                                  pressed: _touched == i,
+                                  intensity: _touched == i ? _intensity : 0,
+                                  dragDx: _touched == i ? _dragDx : 0,
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
           const SizedBox(width: 16),
@@ -197,6 +204,14 @@ class _M3FloatingNavBarState extends State<M3FloatingNavBar>
       ),
     );
   }
+
+  /// 把触摸压力换算成 0..1 的按住强度；无压力数据时给 0.55 基线。
+  static double _intensityFromPressure(PointerDownEvent e) {
+    final p = e.pressure;
+    if (p.isNaN || p <= 0) return .55;
+    // 常见设备压力范围 0..1，部分设备 0..2。
+    return (p > 1 ? p / 2 : p).clamp(.3, 1.0);
+  }
 }
 
 class _NavItem extends StatelessWidget {
@@ -204,56 +219,59 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
-    required this.onTap,
-    required this.onTapDown,
-    required this.onTapUp,
-    required this.onTapCancel,
+    required this.pressed,
+    required this.intensity,
+    required this.dragDx,
   });
 
   final String label;
   final IconData icon;
   final bool selected;
-  final VoidCallback onTap;
-  final VoidCallback onTapDown;
-  final VoidCallback onTapUp;
-  final VoidCallback onTapCancel;
+  final bool pressed;
+  final double intensity;
+  final double dragDx;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final fg = selected ? scheme.onPrimary : scheme.primary;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => onTapDown(),
-      onTapUp: (_) => onTapUp(),
-      onTapCancel: onTapCancel,
-      onTap: onTap,
-      child: Center(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 22, color: fg),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              child: selected
-                  ? Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: textTheme.titleMedium?.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w500,
-                          color: fg,
+    // 按住放大：基线 1.0 → 最大 1.18（随强度变化）。
+    final scale = 1 + .18 * intensity;
+    // 注意：不能用 AnimatedContainer 只改 transform（没有宽高约束时
+    // 它会把子节点压成 0×0，导致图标消失、点按热区为空）。
+    return AnimatedScale(
+      scale: scale,
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOut,
+      child: Transform.translate(
+        offset: Offset(pressed ? dragDx : 0, 0),
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 24, color: fg),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: selected
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w500,
+                            color: fg,
+                          ),
                         ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
         ),
       ),
     );

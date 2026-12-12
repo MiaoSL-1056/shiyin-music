@@ -78,7 +78,6 @@ class _StatusBarLyricsSettingsPageState
             children: [
               SettingsSwitchTile(
                 icon: Icons.lyrics_rounded,
-                iconColor: const Color(0xFF00B0FF),
                 title: '开启状态栏歌词',
                 subtitle: '在屏幕顶部悬浮显示当前歌词',
                 value: enabled,

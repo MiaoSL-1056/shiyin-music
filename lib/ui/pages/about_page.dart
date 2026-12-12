@@ -3,9 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/app_config.dart';
-import '../../services/app_update_service.dart';
 import '../../services/music_api.dart';
-import '../widgets/app_update_widgets.dart';
 import '../widgets/toast.dart';
 import '../adaptive_layout.dart';
 
@@ -104,32 +102,9 @@ class _AboutPageState extends State<AboutPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '一个专注播放体验的音乐应用。适配手机、车机、平板等多端。',
+                  '专注播放体验的音乐应用，适配手机、车机、平板等多端。',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: AppUpdateService.isSupportedPlatform
-                            ? FilledButton.icon(
-                                onPressed: () => checkAppUpdateManually(
-                                  context: context,
-                                ),
-                                icon: const Icon(Icons.system_update_alt_rounded),
-                                label: const Text('检查更新'),
-                              )
-                            : OutlinedButton.icon(
-                                onPressed: null,
-                                icon: const Icon(Icons.system_update_alt_rounded),
-                                label: const Text('暂不支持检查更新'),
-                              ),
-                      ),
-                    ],
                   ),
                 ),
               ],

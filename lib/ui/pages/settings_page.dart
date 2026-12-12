@@ -126,7 +126,6 @@ class SettingsPage extends StatelessWidget {
                   children: [
                     SettingsTile(
                       icon: Icons.play_circle_outline_rounded,
-                      iconColor: const Color(0xFF3F51B5),
                       title: '播放设置',
                       subtitle:
                           '${player.audioQuality.label} · '
@@ -149,7 +148,6 @@ class SettingsPage extends StatelessWidget {
                   children: [
                     SettingsTile(
                       icon: Icons.palette_rounded,
-                      iconColor: const Color(0xFFAB47BC),
                       title: '主题与显示',
                       subtitle:
                           '${theme.themeModeLabel} · '

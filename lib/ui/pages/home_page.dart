@@ -11,9 +11,7 @@ import '../widgets/app_section.dart';
 import '../../config/app_config.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/player_controller.dart';
-import '../../models/app_version.dart';
 import '../../models/music_models.dart';
-import '../../services/app_update_service.dart';
 import '../../services/cache_service.dart';
 import '../../services/identify_service.dart';
 import '../../services/music_api.dart';
@@ -23,14 +21,12 @@ import '../m3/m3_section_header.dart';
 import 'identify_page.dart';
 import 'search_page.dart';
 import '../form_factor.dart';
-import '../widgets/app_update_widgets.dart';
 import '../widgets/artwork.dart';
 import '../widgets/cover_play_overlay.dart';
 import '../widgets/home_collapsible_header.dart';
 import '../widgets/home_song_row.dart';
 import '../widgets/horizontal_wheel_scroll.dart';
 import '../widgets/refresh_equalizer.dart';
-import '../widgets/song_action_sheets.dart' show toggleLikeWithFeedback;
 import '../widgets/swr_section_state.dart';
 import '../widgets/toast.dart';
 import '../player/song_tap_handler.dart';
@@ -185,11 +181,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
   final GlobalKey<_RadioSectionState> _radioKey =
       GlobalKey<_RadioSectionState>();
 
-  late final AppUpdateService _updateService;
-  AppVersionInfo? _availableUpdate;
   var _sectionIndex = 0;
-  var _updateBannerDismissed = false;
-  var _autoUpdateDialogShown = false;
   late PageController _pageController;
   // 车机/竖屏形态切换记忆：车机模式下 PageView 离树，PageController 会丢失
   // 当前页（重建时回退到 initialPage=0 即推荐页）。记录上帧形态，
@@ -221,15 +213,12 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
     for (final controller in _tabControllers) {
       controller.addListener(_updateHeaderShrink);
     }
-    _updateService = AppUpdateService();
     widget.auth.addListener(_handleAuthChanged);
     // 首页「猜你喜欢」= 私人 FM 预览：登录态就绪后拉一批做卡片展示。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadPersonalFmPreview();
     });
-    if (AppUpdateService.isSupportedPlatform) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdates());
-    }
+    // 更新检测已移除：本仓库为自维护构建，不再检查原项目的版本发布。
   }
 
   /// shellIndex（0=我的，1=推荐，2=排行榜，3=电台）→ 本页分区（0=推荐…）。
@@ -788,14 +777,12 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
     _selectedSection = value;
     widget.onTabSwitch?.call(value + 1);
     if (animatePage && _pageController.hasClients) {
-      // 真正起飞才挂飞行标记（车机 animatePage=false 不走 PageView，
-      // 挂了就没人清，会一直卡在落定分支）。
-      _switchTarget = value;
-      _pageController.animateToPage(
-        value,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-      );
+      // 必须用 jumpToPage（而非 animateToPage）：跨页滚动时 PageView 会在
+      // 途中逐页触发 onPageChanged，推荐→电台会先经过排行榜——于是标题
+      // 闪一下「排行榜」、页签也闪过中间项。跳转后 onPageChanged 只回调
+      // 一次最终页，切换动画由 M3 页签 / 标题自己的过渡承担。
+      _switchTarget = null;
+      _pageController.jumpToPage(value);
     }
   }
 
@@ -982,7 +969,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
       await widget.cache.remove(cacheKey);
     } catch (error) {
       // 删缓存失败（平台异常）不影响重载：内存态已清、网络会覆盖写。
-      debugPrint('[时音][home] 清理首页缓存失败: $error');
+      debugPrint('[KGGGB][home] 清理首页缓存失败: $error');
       wiped = false;
     }
     await reloadForIdentityChange(skipDisk: !wiped);
@@ -1026,7 +1013,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
       // 今天的播。不消费本次机会，等网络刷新后的 onDataArrived 再触发。
       if (selection.source == StartupPlaySource.dailyRecommend &&
           !data.daily.isForToday) {
-        debugPrint('[时音][home] 开机自启待今日每日推荐：当前数据非今日拉取');
+        debugPrint('[KGGGB][home] 开机自启待今日每日推荐：当前数据非今日拉取');
         return;
       }
       // 数据未就绪（无恢复状态且每日推荐为空，如上次会话接口失败留下的
@@ -1038,11 +1025,11 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
         // 只在启动窗口打几次：实机排查「自启不播」时，必须先能分清
         // 「自启没触发」和「触发了但起播被状态机拒绝」（后者见 player 的
         // 「起播被拒绝: …」日志）。
-        debugPrint('[时音][home] 开机自启待数据：恢复未完成且每日推荐为空');
+        debugPrint('[KGGGB][home] 开机自启待数据：恢复未完成且每日推荐为空');
         return;
       }
       _hasAutoPlayed = true;
-      debugPrint('[时音][home] 开机自启消费本次机会: ${selection.summary}');
+      debugPrint('[KGGGB][home] 开机自启消费本次机会: ${selection.summary}');
 
       // 必须推迟到首帧构建完成后执行：_checkAndAutoPlay 会在 initState
       // 阶段被同步调用，此时直接调用 playSong 会触发 notifyListeners()，
@@ -1129,13 +1116,13 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
           break;
       }
     } catch (error) {
-      debugPrint('[时音][home] 启动播放来源失败，回退: $error');
+      debugPrint('[KGGGB][home] 启动播放来源失败，回退: $error');
     }
     if (started) return;
 
     // 等待接口期间用户可能已经手动起播：回退分支同样不能顶掉用户操作。
     if (widget.player.isPlaying) {
-      debugPrint('[时音][home] 用户已起播，放弃启动来源回退');
+      debugPrint('[KGGGB][home] 用户已起播，放弃启动来源回退');
       return;
     }
 
@@ -1340,48 +1327,6 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
   void onDataArrived(HomeData data) {
     _latestHomeData = data;
     unawaited(_checkAndAutoPlay());
-  }
-
-  Future<void> _checkForUpdates() async {
-    try {
-      final version = await _updateService.checkForUpdate();
-      if (!mounted || version == null) {
-        return;
-      }
-
-      if (version.forceUpdate) {
-        if (_autoUpdateDialogShown) {
-          return;
-        }
-        _autoUpdateDialogShown = true;
-        await showAppUpdateDialog(
-          context: context,
-          service: _updateService,
-          version: version,
-          force: true,
-        );
-        return;
-      }
-
-      if (!_updateBannerDismissed) {
-        setState(() => _availableUpdate = version);
-      }
-    } catch (_) {
-      // The automatic check should stay quiet; manual checks surface errors.
-    }
-  }
-
-  Future<void> _showUpdateDetails() {
-    final version = _availableUpdate;
-    if (version == null) {
-      return Future.value();
-    }
-    return showAppUpdateDialog(
-      context: context,
-      service: _updateService,
-      version: version,
-      force: false,
-    );
   }
 
   void _openPlaylist(PlaylistSummary playlist) {
@@ -1848,19 +1793,6 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                   SliverPadding(
                     padding: EdgeInsets.only(top: wideShell ? 0 : headerMaxExtent),
                   ),
-                  if (_availableUpdate != null && !_updateBannerDismissed)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                        child: AppUpdateBanner(
-                          version: _availableUpdate!,
-                          onTap: _showUpdateDetails,
-                          onClose: () => setState(
-                            () => _updateBannerDismissed = true,
-                          ),
-                        ),
-                      ),
-                    ),
                   SliverToBoxAdapter(child: pullSpacer()),
                   ...slivers,
                 ],
@@ -1917,35 +1849,6 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                           visible: showRefreshEqualizer,
                         ),
                       ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        // 上移：去掉顶部 12 的留白，直接贴住页签区。
-                        padding:
-                            const EdgeInsets.fromLTRB(18, 4, 18, 16),
-                        // 平板形态限宽：猜你喜欢是全宽单行卡，千像素宽的
-                        // 内容区里会被拉成失衡长条，收到 620 内保持卡片
-                        // 比例、靠左与后续网格对齐。
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: tabletShell ? 620 : double.infinity,
-                          ),
-                          child: _FeatureShelf(
-                            player: widget.player,
-                            onPersonalFmPlay: _startPersonalFm,
-                            // 预览预取不参与卡片 loading（见 _FeatureShelf 内注释）：
-                            // 只把用户主动点按后的「启动中」传下去。
-                            isPersonalFmLoading: _isStartingPersonalFm,
-                            personalFmPreviewSong:
-                                _personalFmPreviewSongs.isEmpty
-                                ? null
-                                : _personalFmPreviewSongs.first,
-                            onDailyRecommendTap: data.daily.songs.isEmpty
-                                ? null
-                                : () => _openDailyRecommend(data.daily),
-                          ),
-                        ),
-                      ),
-                    ),
                     // 首页「推荐歌曲」6 组：紧邻「大家都在听」下方（上游
                     // f230444 同位置）。空数据不挂，避免空 sliver 混入。
                     if (data.recommendedSongCards.isNotEmpty)
@@ -2101,12 +2004,7 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
                       : () => _openDailyRecommend(data.daily),
                   api: widget.api,
                   player: widget.player,
-                  updateVersion:
-                      _updateBannerDismissed ? null : _availableUpdate,
-                  onUpdateTap: _showUpdateDetails,
-                  onUpdateClose: () {
-                    setState(() => _updateBannerDismissed = true);
-                  },
+                  // 更新检测已移除：不再传入版本横幅。
                   onRefresh: isDesktop ? refresh : null,
                 ),
               ),
@@ -2188,9 +2086,34 @@ class HomePageState extends SwrSectionState<HomePage, HomeData>
         // 纵向下拉到不了它，且只能刷推荐一页，在排行/电台页会刷错页。
         // 桌面/车机无下拉手势：桌面走页头刷新按钮，车机走顶栏点中当前 tab，
         // 反馈都用顶部均衡器动画。
+        // 猜你喜欢：固定在分类页签正下方（不随内容滚动），
+        // 只在推荐分区显示（排行榜/电台有自己的首屏内容）。
+        final featureShelf = _effectiveSection == 0
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: isDesktop || tabletShell ? 620 : double.infinity,
+                  ),
+                  child: _FeatureShelf(
+                    player: widget.player,
+                    onPersonalFmPlay: _startPersonalFm,
+                    isPersonalFmLoading: _isStartingPersonalFm,
+                    personalFmPreviewSong: _personalFmPreviewSongs.isEmpty
+                        ? null
+                        : _personalFmPreviewSongs.first,
+                    onDailyRecommendTap:
+                        (data?.daily.songs.isEmpty ?? true)
+                            ? null
+                            : () => _openDailyRecommend(data!.daily),
+                  ),
+                ),
+              )
+            : null;
         return M3HomeScaffold(
           title: _m3SectionTitle(_effectiveSection),
           sectionIndex: _effectiveSection,
+          pinnedUnderTabs: featureShelf,
           onSectionSelected: (i) => _handleSectionTap(i, animatePage: true),
           onSearch: _openSearch,
           onSettings: _openSettings,
@@ -2278,9 +2201,6 @@ class _RecommendHeader extends StatelessWidget {
     required this.onDailyRecommendTap,
     required this.api,
     required this.player,
-    required this.updateVersion,
-    required this.onUpdateTap,
-    required this.onUpdateClose,
     this.onRefresh,
     this.showRefreshEqualizer = false,
   });
@@ -2296,9 +2216,6 @@ class _RecommendHeader extends StatelessWidget {
   final VoidCallback? onDailyRecommendTap;
   final MusicApi api;
   final PlayerController player;
-  final AppVersionInfo? updateVersion;
-  final VoidCallback onUpdateTap;
-  final VoidCallback onUpdateClose;
 
   /// 顶部刷新均衡器动画可见性（车机模式推荐页与电台/排行榜间距保持一致）。
   final bool showRefreshEqualizer;
@@ -2329,14 +2246,7 @@ class _RecommendHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (updateVersion != null) ...[
-                const SizedBox(height: 10),
-                AppUpdateBanner(
-                  version: updateVersion!,
-                  onTap: onUpdateTap,
-                  onClose: onUpdateClose,
-                ),
-              ],
+              // 更新横幅已移除（更新检测不再存在）。
               if (sectionIndex == 0) ...[
                 const SizedBox(height: 12),
                 RefreshEqualizer(visible: showRefreshEqualizer),

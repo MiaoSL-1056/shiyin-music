@@ -344,9 +344,9 @@ class _AppShellState extends State<AppShell> {
         selectedIndex: navIndex,
         onDestinationSelected: (i) {
           final shellIndex = _shellIndexFromNavIndex(i);
-          // 点当前目的地：单击不动作，350ms 内连点两次才回顶 + 刷新。
-          if (shellIndex == _index &&
-              (i == 1 || _navIndexFromShellIndex(_index) == i)) {
+          if (shellIndex == _index) {
+            // 已在当前目的地：单击不动作，350ms 内连点两次才回顶 + 刷新
+            // （保持旧底栏语义；底栏本身用长按承担跟手拖动）。
             final now = appShellNow();
             final last = _lastDestTapTime;
             if (last != null &&
@@ -674,7 +674,7 @@ class AppShortcutScope extends StatelessWidget {
                   // 仅日志吞掉，避免未处理异步异常上报
                   unawaited(
                     player.seek(target).catchError((Object error) {
-                      debugPrint('[时音][shortcut] seek 失败已忽略: $error');
+                      debugPrint('[KGGGB][shortcut] seek 失败已忽略: $error');
                     }),
                   );
                 }

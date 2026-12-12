@@ -139,7 +139,6 @@ class PlaybackSettingsSection extends StatelessWidget {
     final qualityTiles = <Widget>[
       SettingsTile(
         icon: Icons.high_quality_rounded,
-        iconColor: const Color(0xFF7E57C2),
         title: '默认音质',
         subtitle: player.audioQuality.label,
         onTap: onSelectDefaultAudioQuality,
@@ -147,7 +146,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       const SettingsDivider(),
       SettingsSwitchTile(
         icon: Icons.auto_awesome_rounded,
-        iconColor: const Color(0xFF3F51B5),
         title: '智能音质',
         subtitle: '播放失败时自动降级音质重试',
         value: player.smartQualityEnabled,
@@ -159,7 +157,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       qualityTiles.add(
         SettingsTile(
           icon: Icons.graphic_eq_rounded,
-          iconColor: const Color(0xFF8E24AA),
           title: '音效',
           subtitle: player.audioEffectsLabel,
           onTap: () => showAudioEffectsSheet(context: context, player: player),
@@ -170,7 +167,6 @@ class PlaybackSettingsSection extends StatelessWidget {
     qualityTiles.add(
       SettingsSwitchTile(
         icon: Icons.volume_up_rounded,
-        iconColor: const Color(0xFF43A047),
         title: '响度均衡',
         // 平台差异如实标注：macOS 无分析通道（Rust 引擎未接入，
         // 见 form_factor.dart 清单）。Windows 迁移 mpv 后端后放大/
@@ -193,7 +189,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       // 歌单）；打开 = 旧行为（用搜索结果整体替换播放队列）。
       SettingsSwitchTile(
         icon: Icons.queue_music_rounded,
-        iconColor: const Color(0xFF5E35B1),
         title: '搜索点歌替换播放队列',
         subtitle: player.searchPlayReplaceQueue
             ? '点搜索结果会以整个搜索列表作为播放队列'
@@ -207,7 +202,6 @@ class PlaybackSettingsSection extends StatelessWidget {
         const SettingsDivider(),
         SettingsTile(
           icon: Icons.mic_rounded,
-          iconColor: const Color(0xFF3949AB),
           title: '语音点歌',
           subtitle: _voiceSearchModeLabel(player.voiceSearchMode),
           onTap: () => _selectVoiceSearchMode(context, player),
@@ -216,7 +210,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       const SettingsDivider(),
       SettingsSwitchTile(
         icon: Icons.power_settings_new_rounded,
-        iconColor: const Color(0xFF00897B),
         title: '启动时自动播放',
         subtitle: '打开应用时自动播放',
         value: player.autoPlayOnStartupEnabled,
@@ -227,7 +220,6 @@ class PlaybackSettingsSection extends StatelessWidget {
         const SettingsDivider(),
         SettingsTile(
           icon: Icons.playlist_play_rounded,
-          iconColor: const Color(0xFF00897B),
           title: '启动播放内容',
           subtitle: player.startupPlaySelection.summary,
           onTap: () => showStartupPlayPicker(
@@ -244,7 +236,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       behaviorTiles.add(
         SettingsSwitchTile(
           icon: Icons.bluetooth_audio_rounded,
-          iconColor: const Color(0xFF00ACC1),
           title: '连接新音频设备自动播放',
           subtitle: '连接蓝牙或耳机时自动恢复播放',
           value: player.autoPlayOnDeviceConnected,
@@ -260,7 +251,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       behaviorTiles.add(
         SettingsSwitchTile(
           icon: Icons.stay_current_portrait_rounded,
-          iconColor: const Color(0xFF00ACC1),
           title: '播放页保持屏幕常亮',
           subtitle: '仅在播放中常亮；暂停或停止后交回系统自动休眠',
           value: player.keepScreenOnEnabled,
@@ -274,7 +264,6 @@ class PlaybackSettingsSection extends StatelessWidget {
         behaviorTiles.add(
           SettingsSwitchTile(
             icon: Icons.skip_next_rounded,
-            iconColor: const Color(0xFF5C6BC0),
             title: '歌词页切歌键',
             subtitle: '在歌词页底部显示上一首/下一首按钮，无需滑回封面页',
             value: player.lyricPageSkipButtonsEnabled,
@@ -290,7 +279,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       backgroundTiles.add(
         SettingsTile(
           icon: Icons.block_rounded,
-          iconColor: const Color(0xFFFF7043),
           title: '后台打断机制',
           subtitle: _audioInterruptionSummary(player),
           onTap: () => Navigator.of(context).push(
@@ -305,7 +293,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       backgroundTiles.add(
         SettingsSwitchTile(
           icon: Icons.wifi_rounded,
-          iconColor: const Color(0xFF0288D1),
           title: '移动数据下后台缓存',
           subtitle: player.allowCellularPrecache
               ? '蜂窝网络也会预缓存下一首'
@@ -318,7 +305,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       backgroundTiles.add(
         SettingsSwitchTile(
           icon: Icons.timelapse_rounded,
-          iconColor: const Color(0xFF7CB342),
           title: '增加听歌时长',
           subtitle: '每播放 30 分钟自动同步一次',
           value: player.addListeningTimeEnabled,
@@ -339,7 +325,6 @@ class PlaybackSettingsSection extends StatelessWidget {
     final lyricTiles = <Widget>[
       SettingsTile(
         icon: Icons.animation_rounded,
-        iconColor: const Color(0xFF00897B),
         title: '歌词动效',
         subtitle:
             '${player.lyricMotionStyle.label} · '
@@ -355,7 +340,6 @@ class PlaybackSettingsSection extends StatelessWidget {
         const SettingsDivider(),
         SettingsTile(
           icon: Icons.format_align_left_rounded,
-          iconColor: const Color(0xFF00897B),
           title: '歌词样式',
           subtitle: lyricAppearanceSummary(player.lyricAppearance),
           onTap: onSelectLyricStyle,
@@ -367,7 +351,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       lyricTiles.add(
         SettingsSwitchTile(
           icon: Icons.lyrics_rounded,
-          iconColor: const Color(0xFF00B0FF),
           title: '桌面歌词',
           subtitle: '在其他应用上方显示歌词悬浮窗',
           value: player.desktopLyricsEnabled,
@@ -384,7 +367,6 @@ class PlaybackSettingsSection extends StatelessWidget {
         lyricTiles.add(
           SettingsTile(
             icon: Icons.tune_rounded,
-            iconColor: const Color(0xFF651FFF),
             title: '歌词设置',
             subtitle: '透明度、颜色、锁定位置等',
             onTap: () => Navigator.of(context).push(
@@ -401,7 +383,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       lyricTiles.add(
         SettingsSwitchTile(
           icon: Icons.bluetooth_rounded,
-          iconColor: const Color(0xFF2979FF),
           title: '车载蓝牙歌词',
           subtitle: '通过系统广播将歌词同步到车机/第三方歌词 App',
           value: player.bluetoothLyricsEnabled,
@@ -416,7 +397,6 @@ class PlaybackSettingsSection extends StatelessWidget {
         lyricTiles.add(
           SettingsSwitchTile(
             icon: Icons.watch_rounded,
-            iconColor: const Color(0xFF2979FF),
             title: '手环 / AVRCP 歌词同步',
             subtitle: '将实时歌词同步为媒体标题，供手环、手表与车机仪表盘显示',
             value: player.bluetoothLyricsTitleSyncEnabled,
@@ -433,7 +413,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       lyricTiles.add(
         SettingsTile(
           icon: Icons.vertical_align_top_rounded,
-          iconColor: const Color(0xFF00897B),
           title: '状态栏歌词',
           subtitle: player.statusBarLyricsSettings.enabled
               ? '已开启 · 贴顶悬浮显示'
@@ -453,7 +432,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       // 按原始顺序置灰显示、不可播放，方便用户按名单找替代版本。
       SettingsSwitchTile(
         icon: Icons.visibility_off_rounded,
-        iconColor: const Color(0xFF607D8B),
         title: '显示已下架/无版权歌曲',
         subtitle: player.showUnavailableSongs
             ? '在歌单与专辑中置灰显示，点击不会播放'
@@ -464,7 +442,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       const SettingsDivider(),
       SettingsTile(
         icon: Icons.bar_chart_rounded,
-        iconColor: const Color(0xFFD81B60),
         title: '播放统计',
         subtitle: '听歌时长、最常听歌手等',
         onTap: () => Navigator.of(context).push(
@@ -474,7 +451,6 @@ class PlaybackSettingsSection extends StatelessWidget {
       const SettingsDivider(),
       SettingsTile(
         icon: Icons.history_rounded,
-        iconColor: const Color(0xFF0288D1),
         title: '播放历史',
         subtitle: '最近播放的歌曲',
         onTap: () => Navigator.of(context).push(
